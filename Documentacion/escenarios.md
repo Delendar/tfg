@@ -212,8 +212,11 @@ Pre-condiciones:
 Flujo:
 
 1. El usuario accede a la interfaz de edición de planos con el plano base siendo un PLANO VACIO.
+2. Se crea y guarda en las bases de datos del sistema una entrada con ese nuevo plano y su identificador único.
 
 Post-condiciones:
+
+1. El plano debe de estar registrado y guardado en las bases de datos del sistema.
 
 ### Edición de un plano propio
 
