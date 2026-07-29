@@ -52,12 +52,13 @@ tareas anteriores no terminadas.
 
 ### Puntos de venta
 
-En este documento se hará referencia a puntos de venta por los siguientes términos o similar concepción pero no limitados a:
+En este documento se hará referencia a puntos de venta o Puntos de Interés (POI, extraído de la denominación de Google Maps), por los siguientes términos o similar concepción pero no limitados a:
 
 - Punto de venta
 - Supermercados: ya que la conceptualización de la plataforma no esencialmente se restringe a supermercados, su rango de desarrollo inicial sí está definido dentro del concepto de uso sobre un supermercado.
 - Tiendas
 - Ubicación de venta
+- Puntos de interés
 
 Una aclaración conceptual sobre los puntos de venta y sus tipos. En el funcionamiento del sistema no necesariamente requiere diferenciación en la estructura de datos:
 
