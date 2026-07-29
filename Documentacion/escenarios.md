@@ -205,18 +205,24 @@ Post-condiciones:
 
 ### Creación de un plano
 
+Filosofía `ID First` de forma que se asegure al usuario un autoguardado en caso de salirse de la interfaz antes de lo esperado.
+
 Pre-condiciones:
 
 1. El usuario tiene una sesión activa. El usuario posee un token JWT válido y vivo con el que autenticarse.
 
 Flujo:
 
-1. El usuario accede a la interfaz de edición de planos con el plano base siendo un PLANO VACIO.
-2. Se crea y guarda en las bases de datos del sistema una entrada con ese nuevo plano y su identificador único.
+1. El usuario accede a la interfaz de edición de planos mediante una acción de crear un nuevo plano (e.j. boton).
+2. Se envía al servidor la petición de crear una nueva entrada para el plano en la base de datos. Datos del plano vacíos, fecha de creación al momento y parámetro `IsActive` a FALSE. Se devuelve al frontend el ID del plano para permitir el autoguardado en edición.
+
+Alternativa 1:
+3. El usuario decide guardar manualmente el plano (e.j. botón GUARDAR) por lo que se envía al sistema una actualización para esa nueva entrada activar el plano `IsActive` > TRUE.
 
 Post-condiciones:
 
 1. El plano debe de estar registrado y guardado en las bases de datos del sistema.
+2. La relación entre el plano y el usuario debe de estar guardada en la tabla que lo refleje.
 
 ### Edición de un plano propio
 
