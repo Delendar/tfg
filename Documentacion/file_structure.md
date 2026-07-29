@@ -5,7 +5,7 @@ Guía para la estructura de directorios, arquitectura y buenas prácticas para u
 ## Estructura General del Proyecto
 
 ```
-proyecto-root/
+dev/
 ├── frontend/                 # Aplicación React (TypeScript)
 ├── backend/                  # API C# / .NET
 ├── docs/                     # Documentación general
