@@ -10,45 +10,133 @@ En el sistema se pueden identificar los siguientes componentes a definir su estr
 - Un usuario registrado. Existe cuando se crea el registro de un usuario en la base de datos. Se registran datos sobre este usuario.
 - Planos de distribución.
 
-## Usuario (tabla USER)
+## Usuario
+
+tabla USER
 
 Datos a guardar sobre el usuario:
 
-1. Identificador numérico (único, autogenerado secuencial)
-2. Correo electrónico (único, clave primaria)
-3. Contraseña (encriptada)
-4. Nombre de usuario (único)
+1. `UserID`. Identificador numérico (único, autogenerado secuencial)
+2. `Correo` electrónico (único, clave primaria)
+3. `Contraseña` (encriptada)
+4. `Nombre de usuario` (único)
 
-## Planos de distribución (tabla PLAN)
+Se especifican las funciones CRUD que se deben de implementar para el correcto funcionamiento del sistema.
+
+Función 1 - Crear un usuario.
+Datos entrantes: nombre de usuario & correo & contraseña.
+Datos salientes: void.
+Función 2 - Recuperar `UserID`.
+Datos proporcionaods: correo | nombre de usuario
+Datos salientes: `UserID`
+Función 3 - Recuperar datos de usuario.
+Datos proporcionados: `UserID` | correo | nombre de usuario.
+Datos salientes: nombre de usuario & correo electrónico.
+Función 4 - Actualizar contraseña.
+Datos proporcionados: contraseña.
+Datos salientes: void.
+
+## Planos de distribución
+
+tabla LAYOUTS, PLAN o nombre similar...
 
 Datos a guardar sobre el plano:
 
-1. Identificador numérico (único, clave primaria, autogenerado secuencial)
-2. Propietario. Usuario creador del plano y el único que puede modificarlo (single value, non-nullable)
-3. JSON/Texto. El propio plano en formato de texto.
+1. `LayoutID`. Identificador numérico (único, clave primaria, autogenerado secuencial)
+2. `OwnerID`Propietario. Usuario creador del plano y el único que puede modificarlo (single value, non-nullable). FK a [USER](#usuario-tabla-user)
+3. `Layout` JSON/Texto. El propio plano en formato de texto.
+4. `CreationDate`. Fecha de creación. Creación de la entrada en la base de datos con la que poder liberar espacio en caso de que sea un plano inactivo (`IsActive`=FALSE) y la fecha de creación sea de hace más de un día.
+5. `UpdateDate`. Fecha de la última actualización.
+6. `IsActive`. Con la dinámica "ID First" a la hora de crear un plano y permitir el autoguardado es un BOOL que sirve para indicar si el plano ha llegado a ser un plano para ser guardado o si se borrará en caso de no ser guardado.
 
-## Guardados (tabla PLAN_USER, SAVED_PLAN o nombre similar descriptivo)
+Más allá de las funciones básicas CRUD, se especifican otras queries útiles:
+Query 1 - Recuperar todos los planos pertenecientes a un usuario.
+Query 2 - Recuperar todos los planos inactivos y con fecha de creación más antigua de un día (`IsActive`=FALSE & `CreationDate`+1DAY<Now())
+
+## Guardados
+
+tabla USER_LAYOUTS, PLAN_USER, SAVED_PLAN o nombre similar descriptivo
 
 Es la tabla que guardará las referencias de los planos que un usuario guarda en su cuenta, sean sus planos o otros planos de terceros que ha importado para tener a mano. Esta tabla se usará principalmente para el cargado de datos de un usuario y muestra de los planos, es decir, generalmente se usará para sacar todos los id's de los planos que ha guardado un usuario para después ser consultados.
 
 Datos a guardar:
 
-1. Usuario, (id única, PK, FK a [USER])
-2. Plano, (id única, PK, FK a [PLAN])
+1. `UserID`. Usuario, (id única, PK, FK a [USER](#usuario))
+2. `LayoutID`. Plano, (id única, PK, FK a [LAYOUT](#planos-de-distribución))
 
-## Asignaciones (tabla SHOP_PLAN o nombre similar descriptivo)
+Queries útiles más allá de los básicos CRUD:
+Query 1 - Recuperar todos los planos guardados en el perfil de un usuario. (Útil para cuando el usuario acceda al apartado de 'Mis Planos')
+
+## Point of Interest Layouts
+
+tabla POI_LAYOUT, SHOP_LAYOUT, SHOP_PLAN o nombre similar descriptivo
 
 Esta tabla servirá para guardar las relaciones que existen entre puntos de venta identificados en Google Maps, ya sea por su identificador correspondiente o por una dirección física.
 
 Datos a guardar:
 
-1. Pano (id única, FK a [PLAN])
-2. Punto de venta relacionado al plano. Hace referencia al identificador único de un punto de interés definido por la API de Google Maps conocido como `Place ID`, que es una cadena alfanumérica. (nullable para los casos que sea un punto de interés no registrado por los servidores de Google Maps)
-3. Localización del punto de venta. Para guardar la dirección del punto de venta en caso de que el punto de venta no esté registrado en Google Maps. Este dato no podrá ser nulo por las siguientes razones:
+1. `POILayoutID`, identificador único autogenerado. Principalmente para su uso en la verifiación de si un plano ha sido ya votado o no por un usuario.
+2. `LayoutID`. Identificador de plano (id única, FK a [LAYOUT](#planos-de-distribución))
+3. `PlaceID`. Punto de venta relacionado al plano. Hace referencia al identificador único de un punto de interés definido por la API de Google Maps conocido como `Place ID`, que es una cadena alfanumérica. (nullable para los casos que sea un punto de interés no registrado por los servidores de Google Maps)
+4. `Localización del POI`. Para guardar la dirección del punto de venta en caso de que el punto de venta no esté registrado en Google Maps. Este dato no podrá ser nulo por las siguientes razones:
    1. Si el usuario indica un POI (punto de interés de Google Maps): mediante la API será posible obtener la dirección física del punto de venta.
    2. Si el usuario NO indica un POI: el usuario ser verá obligado a propocionar la dirección física del punto de venta al que hace referencia este plano de distribución.
+5. `NumUpvotes`. Número de upvotes otorgados por los usuarios para ofrecer una forma rápida y visual de los planos mejor valorados.
 
-Para una mejor gestión de los datos, se deberá VERIFICAR por lógica de negocio que al menos 1 de los dos datos del identificador de Place ID
+Queries útiles más allá de los básicos CRUD:
+Query 1 - Recuperar todos los planos de un POI. (Útil para que un usuario pueda recuperar todos los posibles Layouts guardados que pueda tener el sistema sobre un POI)
+Datos entrantes: `PlaceID` | Localización del punto de venta
+Datos salientes: lista de items con su `LayoutID`, `Localización del POI` y `NumUpvotes`.
+
+## Upvotes
+
+Tabla de principal uso lectura ya que es más probable que no se realice la acción de upvote tanto como la lectura de si un usuario ha votado.
+
+Datos a guardar:
+
+1. `POILayoutID`, PK. FK a [`POI_LAYOUT`](#point-of-interest-layouts) Identificador que relacciona un layout con su POI.
+2. `UserID`, PK. FK a [`USER`](#usuario) Identificador que indica qué usuario ya ha hecho upvote.
+
+Queries útiles más allá de los básicos CRUD:
+Query 1 - Mirar si existe una entrada para un `UserID` y `POILayoutID`.
+Datos entrantes: `UserID` & `POILayoutID`
+Datos salientes: `UserID` | void
+Query 2 - Recuperar todos los `POILayoutID` a los que un usuario le ha dado upvote.
+Datos entrantes: `UserID`
+Datos salientes: lista de `POILayoutID`
+
+## Sistema de recomendación por co-ocurrencia
+
+### Normalización de productos
+
+tabla CatalogItem
+
+Lista para normalizar los productos para consecuente uso estadístico en el sistema de recomendaciones. Esta tabla será solo de lectura ya que los elementos se añadirán desde el sistema, el usuario no tendrá acceso a añadir productos nuevos.
+
+Datos a guardar:
+
+1. `ItemID`. Identificador único autogenerado
+2. `Name`. Nombre de producto.
+
+## Listas de la compra
+
+tabla ShoppingList
+
+Lista para guardar las listas de la compra de los ususarios
+
+Datos a guardar:
+
+1. `ListID`. PK Identificador único autogenerado
+2. `UserID`. FK a [USER](#usuario)
+
+tabla ShoppingListItem
+
+Lista para guardar los productos de cada item de una lista de la compra
+
+Datos a guardar:
+
+1. `ListID`. PK, FK a [ShoppingList](#listas-de-la-compra)
+2. `ItemID`. PK, FK a [CatalogItem](#normalización-de-productos)
 
 ### Estructura de datos del plano en formato de texto
 
