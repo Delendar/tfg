@@ -332,53 +332,6 @@ Se debe de cumplir lo siguiente a la hora de dibujar o guardar un plano de distr
 
 Se almacenarán en base de datos como formato texto (varchar, text) o JSON nativo si está disponible.
 
-### Base de datos persistente {#bbdd}
-
-#### Datos de usuario {#bbdd-usuario}
-
-Datos planos:
-
-- email: *identificador de cuenta único*
-- nombre de usuario
-- contraseña: *herramienta de inicio de sesión. Encriptada en la base de datos.*
-
-#### Listas de la compra {#bbdd-listas}
-
-- id único de lista de la compra: `PK`
-- id usuario creador de la lista de la compra: `FK -> Usuario`
-- producto perteneciente a la lista de la compra: 
-
-#### Planos de distribución {#bbdd-planos}
-
-- id único de plano de distribución: `PK`
-- id usuario autor del plano de distribución: `FK -> Usuario`
-- id de Google Maps de punto de venta físico vinculado al plano: `puede ser null`
-- plano de distribución en formato JSON: `varchar, text, JSON nativo`
-
-#### Productos {#bbdd-productos}
-
-Todavía a valorar si se implementa. Habría que importar una gran cantidad de datos no muy voluminosos para rellenar la base de datos previamente.
-
-- id único de producto: `PK`
-- nombre de producto: `text`
-
-#### Estadísticas de compra {#bbdd-estadisticas}
-
-Normalizar posibles datos estadísticos a guardar de un usuario posteriormente.
-
-- id único de tipo de dato: `PK`
-- nombre del tipo de dato: `text`
-
-#### Frecuencia de compra de productos por usuario {#bbdd-frecuencia-compra}
-
-Esta tabla servirá para almacenar datos sobre las compras de usuarios para a posteriori conseguir sacar información y refinarla con el sistema recomendador.
-
-- id usuario: `FK -> Usuario`
-- id estadística: `FK -> Estadisticas`
-- valor de estadistica: `numeric`
-
-Ambos `id usuario` y `id estadistica` formarán juntos la `PK`.
-
 ## Sistema recomendador de productos {#sistema-recomendador}
 
 Para el desarrollo de el sistema recomendador de productos necesitamos saber qué productos compran los usuarios pero como la plataforma no es de compra de productos hemos de usar alguna otra forma, en este caso haremos uso de los productos de las listas de la compra de los usuarios.
@@ -388,8 +341,8 @@ Opciones:
 1. Etiquetado de productos. De forma manual se podrían etiquetar la forma genérica de los productos para a posteriori hacer un sistema recomendador en base a un filtrado basado en contenido.
    - Contras: implementación manual de etiquetado de productos, falta de interacción entre usuarios, coste alto de etiquetado.
    - Pros: posiblemente el más efectivo a la hora de recomendar productos similares.
-2. Basándose en listas de la compra. Incentivar al usuario a crear listas de la compra únicas para cada compra con el objetivo de guardarlas. De esta forma recomendar con uso de filtrado de interacciones de usuario que tengan productos similares en la lista de la compra.
-   - Contras: en algo tan específico como comprar en un supermercado y que puede ser común hacerlo mucho, las listas de la compra la desviación entre listas puede ser muy acrecentada y la recomendación mala.
+2. Basándose en listas de la compra, co-ocurrencia. De esta forma recomendar con uso de filtrado de interacciones de usuario que tengan productos similares en la lista de la compra.
+   - Contras: sin complejidad puede llegar a recomendar productos que por pura casualidad están en listas similares.
 3. Basándose en 'usualmente comprado con'. Haciendo uso de las listas de la compra obtener productos que se compren comunmente junto con otros.
    - Contras: pobre, las listas de la compra suelen incluir productos muy diferentes.
    - Pros: podría recomendar productos que se compren juntos para, por ejemplo, recetas.
@@ -399,4 +352,4 @@ Opciones:
    - Para esto es necesario mantener como mínimo un contador para saber con qué frecuencia se compran ciertos productos. Como la compra no forma parte de la plataforma se valorará como 'compra' cuando un producto aparece en una lista de la compra y este posteriormente se marca en la lista. Una vez por lista.
    - También se pueden almacenar las listas de la compra de forma íntegra para en caso de necesitar esa información en un futuro, tenerla.
 
-La opción escogida será la 5.
+La opción básica escogida será la 2 con posible ampliación de la 5.
