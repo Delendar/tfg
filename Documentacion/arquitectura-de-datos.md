@@ -20,10 +20,10 @@ tabla [users]
 
 Datos a guardar sobre el usuario:
 
-1. `user_id`. Identificador numérico (único, autogenerado secuencial)
-2. `email` electrónico (único, clave primaria)
-3. `password` (encriptada)
-4. `username` (único)
+1. `user_id`. PK. Tipo de dato: serial. Identificador numérico
+2. `email`. Tipo de dato: varchar(200). electrónico (único, indexado)
+3. `password`. Tipo de dato: varchar(200). (encriptada)
+4. `username`. Tipo de dato: varchar(50). (único)
 
 Se especifican las funciones CRUD que se deben de implementar para el correcto funcionamiento del sistema.
 
@@ -46,12 +46,12 @@ tabla [layouts], [plans] o nombre similar...
 
 Datos a guardar sobre el plano:
 
-1. `layout_id`. Identificador numérico (único, clave primaria, autogenerado secuencial)
-2. `owner_id`Propietario. Usuario creador del plano y el único que puede modificarlo (single value, non-nullable). FK a [USER](#usuario-tabla-user)
+1. `layout_id`. Tipo de dato: serial. Identificador numérico. (PK)
+2. `owner_id`Propietario. Usuario creador del plano y el único que puede modificarlo (single value, non-nullable). FK a [users](#usuario)
 3. `layout` JSON/Texto. El propio plano en formato de texto.
-4. `creation_date`. Fecha de creación. Creación de la entrada en la base de datos con la que poder liberar espacio en caso de que sea un plano inactivo (`is_active`=FALSE) y la fecha de creación sea de hace más de un día.
-5. `update_date`. Fecha de la última actualización.
-6. `is_active`. Con la dinámica "ID First" a la hora de crear un plano y permitir el autoguardado es un BOOL que sirve para indicar si el plano ha llegado a ser un plano para ser guardado o si se borrará en caso de no ser guardado.
+4. `creation_date`. Tipo de dato: timestamp with time zone. Fecha de creación. Creación de la entrada en la base de datos con la que poder liberar espacio en caso de que sea un plano inactivo (`is_active`=FALSE) y la fecha de creación sea de hace más de un día.
+5. `update_date`. Tipo de dato: timestamp with time zone. Fecha de la última actualización.
+6. `is_active`. Tipo de dato: bool. Con la dinámica "ID First" a la hora de crear un plano y permitir el autoguardado es un BOOL que sirve para indicar si el plano ha llegado a ser un plano para ser guardado o si se borrará en caso de no ser guardado.
 
 Más allá de las funciones básicas CRUD, se especifican otras queries útiles:
 Query 1 - Recuperar todos los planos pertenecientes a un usuario.
@@ -65,8 +65,8 @@ Es la tabla que guardará las referencias de los planos que un usuario guarda en
 
 Datos a guardar:
 
-1. `user_id`. Usuario, (id única, PK, FK a [user](#usuario))
-2. `layout_id`. Plano, (id única, PK, FK a [layout](#planos-de-distribución))
+1. `user_id`. Tipo de dato: serial. Usuario, (id única, PK, FK a [user](#usuario))
+2. `layout_id`. Tipo de dato: serial. Plano, (id única, PK, FK a [layout](#planos-de-distribución))
 
 Queries útiles más allá de los básicos CRUD:
 Query 1 - Recuperar todos los planos guardados en el perfil de un usuario. (Útil para cuando el usuario acceda al apartado de 'Mis Planos')
@@ -79,13 +79,13 @@ Esta tabla servirá para guardar las relaciones que existen entre puntos de vent
 
 Datos a guardar:
 
-1. `poi_layout_id`, identificador único autogenerado. Principalmente para su uso en la verifiación de si un plano ha sido ya votado o no por un usuario.
-2. `layout_id`. Identificador de plano (id única, FK a [layout](#planos-de-distribución))
-3. `place_id`. Punto de venta relacionado al plano. Hace referencia al identificador único de un punto de interés definido por la API de Google Maps conocido como `Place ID`, que es una cadena alfanumérica. (nullable para los casos que sea un punto de interés no registrado por los servidores de Google Maps)
-4. `poi_address`. Para guardar la dirección del punto de venta en caso de que el punto de venta no esté registrado en Google Maps. Este dato no podrá ser nulo por las siguientes razones:
+1. `poi_layout_id`. Tipo de dato: serial. Principalmente para su uso en la verifiación de si un plano ha sido ya votado o no por un usuario.
+2. `layout_id`. Tipo de dato: serial. Identificador de plano (id única, FK a [layout](#planos-de-distribución))
+3. `place_id`. Tipo de dato: varchar(100). Punto de venta relacionado al plano. Hace referencia al identificador único de un punto de interés definido por la API de Google Maps conocido como `Place ID`, que es una cadena alfanumérica. (nullable para los casos que sea un punto de interés no registrado por los servidores de Google Maps)
+4. `poi_address`. Tipo de dato: varchar(200). Para guardar la dirección del punto de venta en caso de que el punto de venta no esté registrado en Google Maps. Este dato no podrá ser nulo por las siguientes razones:
    1. Si el usuario indica un POI (punto de interés de Google Maps): mediante la API será posible obtener la dirección física del punto de venta.
    2. Si el usuario NO indica un POI: el usuario ser verá obligado a propocionar la dirección física del punto de venta al que hace referencia este plano de distribución.
-5. `num_upvotes`. Número de upvotes otorgados por los usuarios para ofrecer una forma rápida y visual de los planos mejor valorados.
+5. `num_upvotes`. Tipo de dato: smallint(int2). Número de upvotes otorgados por los usuarios para ofrecer una forma rápida y visual de los planos mejor valorados.
 
 Queries útiles más allá de los básicos CRUD:
 Query 1 - Recuperar todos los planos de un POI. (Útil para que un usuario pueda recuperar todos los posibles Layouts guardados que pueda tener el sistema sobre un POI)
@@ -98,8 +98,8 @@ Tabla [upvotes] de principal uso lectura ya que es más probable que no se reali
 
 Datos a guardar:
 
-1. `poi_layout_id`, PK. FK a [poi_layouts](#point-of-interest-layouts) Identificador que relacciona un layout con su POI.
-2. `user_id`, PK. FK a [`users`](#usuario) Identificador que indica qué usuario ya ha hecho upvote.
+1. `poi_layout_id`. Tipo de dato: serial. PK. FK a [poi_layouts](#point-of-interest-layouts) Identificador que relacciona un layout con su POI.
+2. `user_id`. Tipo de dato: serial. PK. FK a [`users`](#usuario) Identificador que indica qué usuario ya ha hecho upvote.
 
 Queries útiles más allá de los básicos CRUD:
 Query 1 - Mirar si existe una entrada para un `user_id` y `poi_layout_id`.
@@ -119,8 +119,8 @@ Lista para normalizar los productos para consecuente uso estadístico en el sist
 
 Datos a guardar:
 
-1. `item_id`. Identificador único autogenerado
-2. `name`. Nombre de producto.
+1. `item_id`. Tipo de dato: serial. Identificador único autogenerado
+2. `name`. Tipo de dato: varchar(100). Nombre de producto.
 
 ## Listas de la compra
 
@@ -130,8 +130,12 @@ Lista para guardar las listas de la compra de los ususarios
 
 Datos a guardar:
 
-1. `list_id`. PK Identificador único autogenerado
-2. `user_id`. FK a [user](#usuario)
+1. `list_id`. Tipo de dato: serial. PK Identificador único autogenerado
+2. `user_id`. Tipo de dato: serial. FK a [user](#usuario)
+3. `is_active`. Tipo de dato: smallint(int2).Bool para indicar si la lista sigue siendo accessible por el usuario para ser recuperada o ha sido eliminada. DEFAULT A TRUE No se eliminará para mentener información para el sistema de recomendaciones.
+4. `creation_date`. Tipo de dato: timestamp with time zone.Fecha de creación de la lista
+5. `deactivation_date`. Tipo de dato: timestamp with time zone.Fecha en la que la lista ha dejado de estar activa (se actualiza `is_active` a FALSE) y por ende inaccesible para el usuario, es decir, la ha borrado.
+6. `num_items`. Tipo de dato: smallint(int2). Numero de items en la lista para saber si se pueden añadir más o no. Un límite alto pero que no permita meter infinitos productos. i.e. 100 items.
 
 tabla [shopping_list_item]
 
@@ -139,8 +143,18 @@ Lista para guardar los productos de cada item de una lista de la compra
 
 Datos a guardar:
 
-1. `list_id`. PK, FK a [shopping_list](#listas-de-la-compra)
-2. `item_id`. PK, FK a [catalog_item](#normalización-de-productos)
+1. `list_id`. Tipo de dato: serial. PK, FK a [shopping_list](#listas-de-la-compra)
+2. `item_id`. Tipo de dato: serial. PK, FK a [catalog_item](#normalización-de-productos)
+3. `quantity`. Tipo de dato: smallint(int2). Cantidad del ítem. DEFAULT VALUE 1, not-null constraint. En la lógica de negocio a la hora de registrar productos en una lista de la compra se especificará que pueda entrar por parámetro el número de cantidades, si no se indica entonces se añadirá con valor default a 1.
+4. `is_active`. Tipo de dato: bool. Indica si el objeto de la lista ya ha sido marcado por el usuario para ser comprado. Al las listas de la comprar ser items por checklists así se puede saber cuando ha marcado un producto y cuando no. DEFAULT A TRUE
+
+Queries útiles:
+Query 1 - Recuperar todos los items activos de una lista. JOIN [catalog_items](#normalización-de-productos)
+Datos entrantes: `list_id`
+Datos salientes, múltiples: `item_id` & [item]`name` & `quantity`
+Query 2 - Recuperar todos los items inactivos de una lista. JOIN [catalog_items](#normalización-de-productos)
+Datos entrantes: `list_id`
+Datos salientes, múltiples: `item_id` & [item]`name` & `quantity`
 
 ## Web Scraping
 
@@ -150,10 +164,15 @@ tabla [sites], [scraping_sites], [scrap_sites] o algo por el estilo
 
 Datos a guardar:
 
-1. `site_id`. PK. Identificador autogenerado único.
-2. `name`. Nombre de la página, sitio web.
-3. `brand`. Nombre de la marca del sitio de scraping.
-4. `catalog_url`. URL del catálogo a hacer web scraping.
+1. `site_id`. Tipo de dato: serial. PK. Identificador autogenerado único. (único)
+2. `name`. Tipo de dato: varchar(100). Nombre de la página, sitio web.
+3. `brand`. Tipo de dato: varchar(50). Nombre de la marca del sitio de scraping.
+4. `catalog_url`. Tipo de dato: varchar(500). URL del catálogo a hacer web scraping. (único)
+
+Queries útiles:
+Query 1 - Recuperar url de scraping
+Datos entrantes: `site_id` | `name` | `brand`
+Datos salientes: `catalog_url`
 
 ### Almacenamiento de precios
 
@@ -161,11 +180,22 @@ tabla PRODUCT_PRICE, PRICE, PRODUCT_STATS o algo por el estilo
 
 Datos a guardar:
 
-1. `item_price_id`. PK. Identificador único autogenerado.
-2. `site_id`. FK a [sites](#centros-compatibles)
-3. `item_id`. FK a [items_catalog](#normalización-de-productos)
-4. `price`. Precio del item a última actualización.
-5. `update_date`. Fecha de la última actualización de precio.
+1. `item_price_id`. Tipo de dato: serial. PK. Identificador único autogenerado.
+2. `site_id`. Tipo de dato: serial. FK a [sites](#centros-compatibles)
+3. `item_id`. Tipo de dato: serial.FK a [items_catalog](#normalización-de-productos)
+4. `item_name`. Tipo de dato: varchar(100). Nombre del producto scrapeado.
+5. `item_brand`. Tipo de dato: varchar(50). Nombre de la marca del producto scrapeado.
+6. `price`. Tipo de dato: real. Precio del item a última actualización.
+7. `price_date`. Tipo de dato: timestamp with time zone. Permite ejecutar el web scraping en horarios automatizados y guardar la fecha, timestamp se compara de forma más eficiente al buscar las últimas actualizaciones de precios y es el mejor para ahorrar espacio. Fecha de la última actualización de precio.
+
+Queries útiles:
+Query 1 - Búsqueda de precios por centro de venta y producto.
+Datos entrantes: `site_id` & `item_id`
+Datos salientes: `price` & `price_date`
+
+#### Dudas
+
+Mejor no eliminar los registros o actualizar los registros sino crear nuevos para poder tener una mejor base para estadísticas y muestreo de datos en un futuro?
 
 ## Estructura de datos del plano en formato de texto
 
@@ -245,7 +275,7 @@ Un ejemplo de un mapa sería:
 }]
 ```
 
-### TO-DO
+## TO-DO
 
 - [ ] Planificar el uso de Inteligencia Artificial para recomendar recetas en función a productos de la lista de la compra.
 - [ ] Planificar la creación de optimizar rutas dentro del layout de un Punto de Interés junto con una lista de la compra:
