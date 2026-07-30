@@ -1,5 +1,9 @@
 # Arquitectura de datos
 
+## Naming conventions
+
+Naming conventions according to PostgreSQL naming convertions. More at [PostgreSQL Naming Conventions](https://www.geeksforgeeks.org/postgresql/postgresql-naming-conventions/)
+
 ## Fundamentos
 
 ### Sistema
@@ -12,133 +16,158 @@ En el sistema se pueden identificar los siguientes componentes a definir su estr
 
 ## Usuario
 
-tabla USER
+tabla [users]
 
 Datos a guardar sobre el usuario:
 
-1. `UserID`. Identificador numérico (único, autogenerado secuencial)
-2. `Correo` electrónico (único, clave primaria)
-3. `Contraseña` (encriptada)
-4. `Nombre de usuario` (único)
+1. `user_id`. Identificador numérico (único, autogenerado secuencial)
+2. `email` electrónico (único, clave primaria)
+3. `password` (encriptada)
+4. `username` (único)
 
 Se especifican las funciones CRUD que se deben de implementar para el correcto funcionamiento del sistema.
 
 Función 1 - Crear un usuario.
-Datos entrantes: nombre de usuario & correo & contraseña.
+Datos entrantes: `username` & `email` & `password`.
 Datos salientes: void.
-Función 2 - Recuperar `UserID`.
-Datos proporcionaods: correo | nombre de usuario
-Datos salientes: `UserID`
+Función 2 - Recuperar `user_id`.
+Datos proporcionaods: `email` | `username`
+Datos salientes: `user_id`
 Función 3 - Recuperar datos de usuario.
-Datos proporcionados: `UserID` | correo | nombre de usuario.
-Datos salientes: nombre de usuario & correo electrónico.
+Datos proporcionados: `user_id` | `email` | `username`.
+Datos salientes: `username` & `email`.
 Función 4 - Actualizar contraseña.
-Datos proporcionados: contraseña.
+Datos proporcionados: `password`.
 Datos salientes: void.
 
 ## Planos de distribución
 
-tabla LAYOUTS, PLAN o nombre similar...
+tabla [layouts], [plans] o nombre similar...
 
 Datos a guardar sobre el plano:
 
-1. `LayoutID`. Identificador numérico (único, clave primaria, autogenerado secuencial)
-2. `OwnerID`Propietario. Usuario creador del plano y el único que puede modificarlo (single value, non-nullable). FK a [USER](#usuario-tabla-user)
-3. `Layout` JSON/Texto. El propio plano en formato de texto.
-4. `CreationDate`. Fecha de creación. Creación de la entrada en la base de datos con la que poder liberar espacio en caso de que sea un plano inactivo (`IsActive`=FALSE) y la fecha de creación sea de hace más de un día.
-5. `UpdateDate`. Fecha de la última actualización.
-6. `IsActive`. Con la dinámica "ID First" a la hora de crear un plano y permitir el autoguardado es un BOOL que sirve para indicar si el plano ha llegado a ser un plano para ser guardado o si se borrará en caso de no ser guardado.
+1. `layout_id`. Identificador numérico (único, clave primaria, autogenerado secuencial)
+2. `owner_id`Propietario. Usuario creador del plano y el único que puede modificarlo (single value, non-nullable). FK a [USER](#usuario-tabla-user)
+3. `layout` JSON/Texto. El propio plano en formato de texto.
+4. `creation_date`. Fecha de creación. Creación de la entrada en la base de datos con la que poder liberar espacio en caso de que sea un plano inactivo (`is_active`=FALSE) y la fecha de creación sea de hace más de un día.
+5. `update_date`. Fecha de la última actualización.
+6. `is_active`. Con la dinámica "ID First" a la hora de crear un plano y permitir el autoguardado es un BOOL que sirve para indicar si el plano ha llegado a ser un plano para ser guardado o si se borrará en caso de no ser guardado.
 
 Más allá de las funciones básicas CRUD, se especifican otras queries útiles:
 Query 1 - Recuperar todos los planos pertenecientes a un usuario.
-Query 2 - Recuperar todos los planos inactivos y con fecha de creación más antigua de un día (`IsActive`=FALSE & `CreationDate`+1DAY<Now())
+Query 2 - Recuperar todos los planos inactivos y con fecha de creación más antigua de un día (`is_active`=FALSE & `creation_date`+1DAY<Now())
 
 ## Guardados
 
-tabla USER_LAYOUTS, PLAN_USER, SAVED_PLAN o nombre similar descriptivo
+tabla [user_layouts], [plan_user], [saved_layouts] o nombre similar descriptivo
 
 Es la tabla que guardará las referencias de los planos que un usuario guarda en su cuenta, sean sus planos o otros planos de terceros que ha importado para tener a mano. Esta tabla se usará principalmente para el cargado de datos de un usuario y muestra de los planos, es decir, generalmente se usará para sacar todos los id's de los planos que ha guardado un usuario para después ser consultados.
 
 Datos a guardar:
 
-1. `UserID`. Usuario, (id única, PK, FK a [USER](#usuario))
-2. `LayoutID`. Plano, (id única, PK, FK a [LAYOUT](#planos-de-distribución))
+1. `user_id`. Usuario, (id única, PK, FK a [user](#usuario))
+2. `layout_id`. Plano, (id única, PK, FK a [layout](#planos-de-distribución))
 
 Queries útiles más allá de los básicos CRUD:
 Query 1 - Recuperar todos los planos guardados en el perfil de un usuario. (Útil para cuando el usuario acceda al apartado de 'Mis Planos')
 
 ## Point of Interest Layouts
 
-tabla POI_LAYOUT, SHOP_LAYOUT, SHOP_PLAN o nombre similar descriptivo
+tabla [poi_layout], [shop_layout], [shop_plan] o nombre similar descriptivo
 
 Esta tabla servirá para guardar las relaciones que existen entre puntos de venta identificados en Google Maps, ya sea por su identificador correspondiente o por una dirección física.
 
 Datos a guardar:
 
-1. `POILayoutID`, identificador único autogenerado. Principalmente para su uso en la verifiación de si un plano ha sido ya votado o no por un usuario.
-2. `LayoutID`. Identificador de plano (id única, FK a [LAYOUT](#planos-de-distribución))
-3. `PlaceID`. Punto de venta relacionado al plano. Hace referencia al identificador único de un punto de interés definido por la API de Google Maps conocido como `Place ID`, que es una cadena alfanumérica. (nullable para los casos que sea un punto de interés no registrado por los servidores de Google Maps)
-4. `Localización del POI`. Para guardar la dirección del punto de venta en caso de que el punto de venta no esté registrado en Google Maps. Este dato no podrá ser nulo por las siguientes razones:
+1. `poi_layout_id`, identificador único autogenerado. Principalmente para su uso en la verifiación de si un plano ha sido ya votado o no por un usuario.
+2. `layout_id`. Identificador de plano (id única, FK a [layout](#planos-de-distribución))
+3. `place_id`. Punto de venta relacionado al plano. Hace referencia al identificador único de un punto de interés definido por la API de Google Maps conocido como `Place ID`, que es una cadena alfanumérica. (nullable para los casos que sea un punto de interés no registrado por los servidores de Google Maps)
+4. `poi_address`. Para guardar la dirección del punto de venta en caso de que el punto de venta no esté registrado en Google Maps. Este dato no podrá ser nulo por las siguientes razones:
    1. Si el usuario indica un POI (punto de interés de Google Maps): mediante la API será posible obtener la dirección física del punto de venta.
    2. Si el usuario NO indica un POI: el usuario ser verá obligado a propocionar la dirección física del punto de venta al que hace referencia este plano de distribución.
-5. `NumUpvotes`. Número de upvotes otorgados por los usuarios para ofrecer una forma rápida y visual de los planos mejor valorados.
+5. `num_upvotes`. Número de upvotes otorgados por los usuarios para ofrecer una forma rápida y visual de los planos mejor valorados.
 
 Queries útiles más allá de los básicos CRUD:
 Query 1 - Recuperar todos los planos de un POI. (Útil para que un usuario pueda recuperar todos los posibles Layouts guardados que pueda tener el sistema sobre un POI)
 Datos entrantes: `PlaceID` | Localización del punto de venta
-Datos salientes: lista de items con su `LayoutID`, `Localización del POI` y `NumUpvotes`.
+Datos salientes: lista de items con su `layout_id`, `Localización del poi_address` y `num_upvotes`.
 
 ## Upvotes
 
-Tabla de principal uso lectura ya que es más probable que no se realice la acción de upvote tanto como la lectura de si un usuario ha votado.
+Tabla [upvotes] de principal uso lectura ya que es más probable que no se realice la acción de upvote tanto como la lectura de si un usuario ha votado.
 
 Datos a guardar:
 
-1. `POILayoutID`, PK. FK a [`POI_LAYOUT`](#point-of-interest-layouts) Identificador que relacciona un layout con su POI.
-2. `UserID`, PK. FK a [`USER`](#usuario) Identificador que indica qué usuario ya ha hecho upvote.
+1. `poi_layout_id`, PK. FK a [poi_layouts](#point-of-interest-layouts) Identificador que relacciona un layout con su POI.
+2. `user_id`, PK. FK a [`users`](#usuario) Identificador que indica qué usuario ya ha hecho upvote.
 
 Queries útiles más allá de los básicos CRUD:
-Query 1 - Mirar si existe una entrada para un `UserID` y `POILayoutID`.
-Datos entrantes: `UserID` & `POILayoutID`
-Datos salientes: `UserID` | void
-Query 2 - Recuperar todos los `POILayoutID` a los que un usuario le ha dado upvote.
-Datos entrantes: `UserID`
-Datos salientes: lista de `POILayoutID`
+Query 1 - Mirar si existe una entrada para un `user_id` y `poi_layout_id`.
+Datos entrantes: `user_id` & `poi_layout_id`
+Datos salientes: `user_id` | void
+Query 2 - Recuperar todos los `poi_layout_id` a los que un usuario le ha dado upvote.
+Datos entrantes: `user_id`
+Datos salientes: lista de `poi_layout_id`
 
 ## Sistema de recomendación por co-ocurrencia
 
 ### Normalización de productos
 
-tabla CatalogItem
+tabla [catalog_items]
 
 Lista para normalizar los productos para consecuente uso estadístico en el sistema de recomendaciones. Esta tabla será solo de lectura ya que los elementos se añadirán desde el sistema, el usuario no tendrá acceso a añadir productos nuevos.
 
 Datos a guardar:
 
-1. `ItemID`. Identificador único autogenerado
-2. `Name`. Nombre de producto.
+1. `item_id`. Identificador único autogenerado
+2. `name`. Nombre de producto.
 
 ## Listas de la compra
 
-tabla ShoppingList
+tabla [shopping_list]
 
 Lista para guardar las listas de la compra de los ususarios
 
 Datos a guardar:
 
-1. `ListID`. PK Identificador único autogenerado
-2. `UserID`. FK a [USER](#usuario)
+1. `list_id`. PK Identificador único autogenerado
+2. `user_id`. FK a [user](#usuario)
 
-tabla ShoppingListItem
+tabla [shopping_list_item]
 
 Lista para guardar los productos de cada item de una lista de la compra
 
 Datos a guardar:
 
-1. `ListID`. PK, FK a [ShoppingList](#listas-de-la-compra)
-2. `ItemID`. PK, FK a [CatalogItem](#normalización-de-productos)
+1. `list_id`. PK, FK a [shopping_list](#listas-de-la-compra)
+2. `item_id`. PK, FK a [catalog_item](#normalización-de-productos)
 
-### Estructura de datos del plano en formato de texto
+## Web Scraping
+
+### Centros compatibles
+
+tabla [sites], [scraping_sites], [scrap_sites] o algo por el estilo
+
+Datos a guardar:
+
+1. `site_id`. PK. Identificador autogenerado único.
+2. `name`. Nombre de la página, sitio web.
+3. `brand`. Nombre de la marca del sitio de scraping.
+4. `catalog_url`. URL del catálogo a hacer web scraping.
+
+### Almacenamiento de precios
+
+tabla PRODUCT_PRICE, PRICE, PRODUCT_STATS o algo por el estilo
+
+Datos a guardar:
+
+1. `item_price_id`. PK. Identificador único autogenerado.
+2. `site_id`. FK a [sites](#centros-compatibles)
+3. `item_id`. FK a [items_catalog](#normalización-de-productos)
+4. `price`. Precio del item a última actualización.
+5. `update_date`. Fecha de la última actualización de precio.
+
+## Estructura de datos del plano en formato de texto
 
 Se distribuirá y guardará en formato JSON por portabilidad.
 
@@ -215,3 +244,10 @@ Un ejemplo de un mapa sería:
   "products":["carne", "pollo"]
 }]
 ```
+
+### TO-DO
+
+- [ ] Planificar el uso de Inteligencia Artificial para recomendar recetas en función a productos de la lista de la compra.
+- [ ] Planificar la creación de optimizar rutas dentro del layout de un Punto de Interés junto con una lista de la compra:
+  - Desarrollar una manera de pasar un layout representado mediante la librería Gridstack.js a un formato de datos que permita la optimización de rutas. Plan preeliminar: crear un JSON a partir del layout y un grafo a partir del JSON para poder realizar las rutas.
+- [ ] Planificar el web scraping para conseguir información de productos y sus precios en catálogos online y recomendar marcas de Puntos de Interés específicos al usuario para su compra.
