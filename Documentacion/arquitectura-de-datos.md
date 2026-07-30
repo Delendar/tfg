@@ -47,8 +47,8 @@ tabla [layouts], [plans] o nombre similar...
 Datos a guardar sobre el plano:
 
 1. `layout_id`. Tipo de dato: serial. Identificador numérico. (PK)
-2. `owner_id`Propietario. Usuario creador del plano y el único que puede modificarlo (single value, non-nullable). FK a [users](#usuario)
-3. `layout` JSON/Texto. El propio plano en formato de texto.
+2. `owner_id` Tipo de dato: int. Propietario. Usuario creador del plano y el único que puede modificarlo (single value, non-nullable). FK a [users](#usuario)
+3. `layout`. Tipo de dato: JSONB. El propio plano en formato de texto almacenado en binario. Este tipo de dato permite un almacenamiento más eficiente en disco, mayor velocidad a la hora de recuperarlo de base de datos y a futuro permite la indexación de campos dentro del mismo JSON si fuera necesario.
 4. `creation_date`. Tipo de dato: timestamp with time zone. Fecha de creación. Creación de la entrada en la base de datos con la que poder liberar espacio en caso de que sea un plano inactivo (`is_active`=FALSE) y la fecha de creación sea de hace más de un día.
 5. `update_date`. Tipo de dato: timestamp with time zone. Fecha de la última actualización.
 6. `is_active`. Tipo de dato: bool. Con la dinámica "ID First" a la hora de crear un plano y permitir el autoguardado es un BOOL que sirve para indicar si el plano ha llegado a ser un plano para ser guardado o si se borrará en caso de no ser guardado.
@@ -185,7 +185,7 @@ Datos a guardar:
 3. `item_id`. Tipo de dato: serial.FK a [items_catalog](#normalización-de-productos)
 4. `item_name`. Tipo de dato: varchar(100). Nombre del producto scrapeado.
 5. `item_brand`. Tipo de dato: varchar(50). Nombre de la marca del producto scrapeado.
-6. `price`. Tipo de dato: real. Precio del item a última actualización.
+6. `price`. Tipo de dato: numeric(10,2). Precio del item a última actualización.
 7. `price_date`. Tipo de dato: timestamp with time zone. Permite ejecutar el web scraping en horarios automatizados y guardar la fecha, timestamp se compara de forma más eficiente al buscar las últimas actualizaciones de precios y es el mejor para ahorrar espacio. Fecha de la última actualización de precio.
 
 Queries útiles:
