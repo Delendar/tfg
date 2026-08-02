@@ -1,5 +1,24 @@
 # Escenarios de uso
 
+## Plantilla
+
+**ID**: CU-
+**Nombre**:
+**Actor principal**:
+**Descripción**:
+
+**Pre-condiciones**:
+
+1.
+
+**Flujo principal**:
+
+1.
+
+**Flujos alternativos**:
+
+**Post-condiciones**:
+
 ## Glosario
 
 [Tu Biblioteca]: espacio personal del usuario que hace referencia a la información sobre sus datos guardados persistentes en el sistema que no hacen referencia a datos de usuario como contraseña, nombre, correo... sino que hacen referencia a planos, listas de la compra...
@@ -8,33 +27,63 @@
 
 ### Creación de usuario
 
-Pre-condiciones:
+**ID**: CU-01
+**Nombre**: Registrar un nuevo usuario
+**Actor** principal: Cliente (Usuario no autenticado)
+**Descripción**: El cliente no autenticado se registra para tener una cuenta propia en el sistema y poder acceder a las funcionalidades.
+
+**Pre-condiciones**:
 
 1. El usuario no tiene la sesión iniciada. No existe un token JWT activo proporcionado por el sistema que le identifique en el mismo.
 2. El identificador único que el usuario aporte (correo electrónico) debe de no estar registrado previamente en la base de datos del sistema.
 
-Flujo:
+**Flujo principal**:
 
-1. El usuario ha de rellenar un formulario con correo electrónico y contraseña para poder crear una cuenta con la que acceder al sistema.
-2. Si el correo electrónico es válido entonces se registra el correo y la contraseña encriptada en la base de datos.
+1. El cliente navega a la pantalla de "Registrarse".
+2. El cliente visualiza los campos de texto obligatorios etiquetados como "Nombre de usuario (\*)", "Correo electrónico (\*)" y "Contraseña (\*)". El \* indica que son obligatorios.
+3. El cliente introduce en los campos de texto su nombre de usuario, correo electrónico y contraseña. (Invoca reglas de negocio [RN-10](/Documentacion/logica-de-negocio.md#rn-10-validaciones-de-datos-de-usuario))
+4. El cliente acciona el botón de "Crear cuenta".
+5. El sistema valida los campos de nombre de usuario y correo electrónico.
+6. El sistema guarda el nuevo registro de usuario.
+7. El sistema muestra un mensaje de "Bienvenido, `nombre de usuario`!".
+8. El sistema navega a la homepage de la página web.
 
-Alternativa 1. Error. El correo electrónico no es correcto:
+**Flujos alternativos**:
 
-1. El usuario ha de rellenar un formulario con correo electrónico y contraseña para poder crear una cuenta con la que acceder al sistema.
-2. El texto aportado por el usuario que contiene el correo electrónico a registrar no se valida sintácticamente con éxito.
+- 4a. El cliente no rellena alguno de los campos obligatorios. El sistema proporciona un mensaje de "Por favor, rellene los campos obligatorios para registrarse."
+- 5a. El campo de nombre de usuario no se valida con éxito. El nombre de usuario ya existe, el sistema muestra con un mensaje de error "Ya existe una cuenta registrada con ese nombre de usuario."
+- 5b. El campo de correo electrónico no se valida con éxito. El correo electrónico ya existe, el sistema muestra con un mensaje de error "Ya existe una cuenta registrada con ese correo electrónico."
+- 5c. El campo de correo electrónico no se valida con éxito. El correo electrónico no tiene la sintaxis propia de un correo electrónico real, el sistema muestra un mensaje de error "Por favor introduzca un correo electrónico válido."
 
-Alternativa 2. Error. El correo electrónico ya está en uso:
+**Post-condiciones**:
 
-1. El usuario ha de rellenar un formulario con correo electrónico y contraseña para poder crear una cuenta con la que acceder al sistema.
-2. El correo electrónico proporcionado por el usuario para registrarse ya existe en la base de datos.
-3. Se informa al usuario de que ese correo electrónico no es válido ya que ya existe un registro con él en la base de datos.
-
-Post-condiciones:
-
-1. El sistema ha de haber registrado en la base de datos la información necesaria dada por el usuario (correo electrónico y contraseña) para él poder acceder posteriormente.
-2. La contraseña registrada en la base de datos se encuentra encriptada.
+1. El nuevo usuario queda registrado en la base de datos.
+2. La contraseña del nuevo usuario queda guardada encriptada en la base de datos.
+3. El usuario pasa a tener una sesión inciada mediante un token JWT para comunicarse con el sistema.
 
 ### Inicio de sesión
+
+**ID**: CU-02
+**Nombre**: Iniciar sesión
+**Actor principal**: Cliente (usuario no autenticado)
+**Descripción**: el cliente, usuario no autenticado, inicia sesión en su cuenta para acceder a las funcionalidades del sistema.
+
+**Pre-condiciones**:
+
+1. El usuario no está autenticado.
+
+**Flujo principal**:
+
+1. El usuario navega a la pantalla de inicio de sesión.
+2. El usuario visualiza los campos de texto de "Correo electrónico" y "Contraseña".
+3. El usuario rellena ambos campos obligatorios.
+4. El usuario acciona el botón "Iniciar sesión".
+5. El sistema valida el campo de "Correo electrónico". (reglas de negocio [RN-10.3](/Documentacion/logica-de-negocio.md#rn-10-validaciones-de-datos-de-usuario))
+6. El sistema contrasta el usua
+
+**Flujos alternativos**:
+
+**Post-condiciones**:
 
 Pre-condiciones:
 
