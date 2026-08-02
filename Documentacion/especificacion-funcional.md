@@ -135,7 +135,7 @@ Pre-condiciones:
 Flujo:
 
 1. El usuario activa la función de cerrar sesión.
-2. El token JWT de autenticación se invalida y la sesión autenticada termina hasta nueva autenticación.
+2. Se revoca el token de refresco, quedando la sesión limitada ala vigencia restante del token de acceso.
 
 Post-condiciones:
 
