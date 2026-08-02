@@ -2,7 +2,7 @@
 
 ## RN-10 Validaciones de datos de usuario
 
-### 10.1
+### 10.1 Validación de unicidad de nombre de usuario
 
 **ID**: RN-10.1
 **Nombre**: Validación de unicidad de nombre de usuario.
@@ -23,7 +23,7 @@ Para que el sistema devuelva como `VALIDO`, se han de comprobar que se cumplan t
 
 - `CU-01`: Registrar un nuevo usuario.
 
-### 10.2
+### 10.2 Validación de unicidad de correo electrónico
 
 **ID**: RN-10.2
 **Nombre**: Validación de unicidad de correo electrónico.
@@ -43,7 +43,7 @@ Para que el sistema devuelva como `VALIDO`, se han de comprobar que se cumplan t
 
 - `CU-01`: Registrar un nuevo usuario.
 
-### 10.3
+### 10.3 Validación de formato del correo electrónico
 
 **ID**: RN-10.3
 **Nombre**: Validación de formato del correo electrónico.
@@ -65,7 +65,7 @@ Para que el sistema devuelva como `VALIDO`, se han de comprobar que se cumplan t
 
 ## RN-20 Proceso de Autenticación
 
-### 20.1
+### 20.1 Validación de integridad de correo y contraseña
 
 **ID**: RN-20.1
 **Nombre**: Validación de integridad de correo y contraseña.
@@ -87,7 +87,7 @@ Para que el sistema devuelva como `VALIDO`, se han de comprobar que se cumplan t
 
 - `CU-02`: Iniciar sesión.
 
-### 20.2
+### 20.2 Coincidencia de credenciales
 
 **ID**: RN-20.2
 **Nombre**: Coincidencia de credenciales.
@@ -97,9 +97,11 @@ Para que el sistema devuelva como `VALIDO`, se han de comprobar que se cumplan t
 **Condiciones de validación**:
 
 1. El correo proporcionado debe de poder recuperarse de la base de datos (existe).
-2. La contraseña proporcionada y encriptada debe de tener el mismo valor que la contraseña recuperada de base de datos relacionada al  
+2. La contraseña proporcionada y encriptada debe de tener el mismo valor que la contraseña encriptada recuperada de base de datos relacionada al correo recuperado de la base de datos.
 
 **Acciones del sistema (salidas)**:
+
+
 
 **Trazabilidad**:
 

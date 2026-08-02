@@ -57,7 +57,7 @@
 
 **Post-condiciones**:
 
-1. El nuevo usuario queda registrado en la base de datos.
+1. El nuevo usuario queda registrado en la base de datos como usuario sin correo electrónico verificado.
 2. La contraseña del nuevo usuario queda guardada encriptada en la base de datos.
 3. El usuario pasa a tener una sesión inciada mediante un token JWT para comunicarse con el sistema.
 
