@@ -14,6 +14,23 @@ En el sistema se pueden identificar los siguientes componentes a definir su estr
 - Un usuario registrado. Existe cuando se crea el registro de un usuario en la base de datos. Se registran datos sobre este usuario.
 - Planos de distribución.
 
+## Sesion JWT
+
+tabla [sessions]
+
+| Nombre de atributo  | Tipo de dato  | Tipo de clave | Constraints |
+| ------------------  | ------------  | ------------- | ----------- |
+| `token_id`          | SERIAL        | Primary Key   |             |
+| `user_id`           | integer       | FK users table| NOT NULL    |
+| `token_hash`        | varchar(200)  |               | NOT NULL    |
+| `expires_at`        | timestamp +TZ |               | NOT NULL    |
+| `revoked_at`        | timestamp +TZ |               |             |
+
+Indices en:
+
+- `user_id` para revocar todos los tokens en borrado de cuenta.
+- `token_hash` para recuperar rápido los tokens a la hora de refrescar su expiración.
+
 ## Usuario
 
 tabla [users]
