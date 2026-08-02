@@ -2,6 +2,8 @@
 
 ## RN-10 Validaciones de datos de usuario
 
+### 10.1
+
 **ID**: RN-10.1
 **Nombre**: Validación de unicidad de nombre de usuario.
 **Categoría**: Cuentas de usuario.
@@ -21,7 +23,7 @@ Para que el sistema devuelva como `VALIDO`, se han de comprobar que se cumplan t
 
 - `CU-01`: Registrar un nuevo usuario.
 
----
+### 10.2
 
 **ID**: RN-10.2
 **Nombre**: Validación de unicidad de correo electrónico.
@@ -41,7 +43,7 @@ Para que el sistema devuelva como `VALIDO`, se han de comprobar que se cumplan t
 
 - `CU-01`: Registrar un nuevo usuario.
 
----
+### 10.3
 
 **ID**: RN-10.3
 **Nombre**: Validación de formato del correo electrónico.
@@ -63,6 +65,8 @@ Para que el sistema devuelva como `VALIDO`, se han de comprobar que se cumplan t
 
 ## RN-20 Proceso de Autenticación
 
+### 20.1
+
 **ID**: RN-20.1
 **Nombre**: Validación de integridad de correo y contraseña.
 **Categoría**: Cuentas de usuario.
@@ -83,7 +87,7 @@ Para que el sistema devuelva como `VALIDO`, se han de comprobar que se cumplan t
 
 - `CU-02`: Iniciar sesión.
 
----
+### 20.2
 
 **ID**: RN-20.2
 **Nombre**: Coincidencia de credenciales.
