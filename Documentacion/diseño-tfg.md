@@ -58,7 +58,7 @@ En este documento se hará referencia a puntos de venta o Puntos de Interés (PO
 - Supermercados: ya que la conceptualización de la plataforma no esencialmente se restringe a supermercados, su rango de desarrollo inicial sí está definido dentro del concepto de uso sobre un supermercado.
 - Tiendas
 - Ubicación de venta
-- Puntos de interés
+- Puntos de interés (POI)
 
 Una aclaración conceptual sobre los puntos de venta y sus tipos. En el funcionamiento del sistema no necesariamente requiere diferenciación en la estructura de datos:
 
@@ -82,8 +82,11 @@ En este documento se hará referencia a un plano por los siguientes términos:
 - Plano de punto de venta
 - Plano de supermercado
 - Plano de distribución
+- Layout
 
 Un plano es un esquema visual creado por los usuarios de la plataforma mediante, inicialmente, las herramientas de interfaz de la plataforma para que esquematiza la estructura interna de la ubicación de los productos dentro de un punto de venta. Esto es en principio, en el caso de un supermercado, la entrada, los pasillos, las cajas de pago y las estanterias (zonas donde están los productos ubicados).
+
+Un plano o layout estará asignado a mínimo un punto de venta o punto de interés (no será necesario que sea un punto de interés reconocido por Google Maps sino que será necesario que indique la dirección de dicho punto de venta), después podrá ser asignado a varios puntos de venta/interés. Es decir, un plano tiene una relación 1 a N con los puntos de venta y un punto de venta tiene una relación 0 a N con los planos.
 
 #### Vinculación
 
@@ -97,19 +100,19 @@ Ejemplo: si un plano hace referencia al supermercado Carrefour de la Avenida Alf
 
 `Registro`: registrar un nuevo usuario en el sistema.
 `Inicio de sesión`: iniciar sesión con un usuario existente en el sistema.
-`Acceder a datos de perfil`: visualizar los datos de un usuario perteneciente al sistema. Nombre, correo...
+`Acceder al perfil`: visualizar los datos de un usuario perteneciente al sistema. Nombre, correo...
 `Modificar contraseña`: cambio de contraseña
 `Visualizar puntos de venta compatibles del sistema`: permite al usuario ver las opciones existentes y compatibles del sistema con escaneo de precios.
   i.e. Gadis, Carrefour, Mercadona...
 `Visualizar puntos de venta suscritos por el usuario`: permite al usuario ver las opciones de puntos de venta a las que está suscrito para el escaneo de precios.
 `Suscribirse a un punto de venta disponible`: permitir al usuario suscribirse a 0+ opciones disponibles y compatibles del sistema con escaneo de precios.
 `Desuscribirse de un punto de venta`: permitir al usuario inutilizar la suscripción previa a un punto de venta.
+`Localizar un punto de interés en Google Maps`: mediante el mapa embebido de Google Maps el usuario podrá explorar y escoger el punto de interés para explorar los planos registrados en el sistema para ese POI.
 
 ### Planos {#funcionalidades-usuario-planos}
 
 `Acceso a los planos del usuario`: acceder a la lista de los planos guardados, tanto los creados como los importados de otros usuarios.
 `Creación de un nuevo plano`: acceder a una interfaz que permita la creación de un nuevo plano.
-  Ver: W.I.P [Planos]
 `Subida al repositorio de un plano creado por el usuario`: permitir al usuario la subida al sistema un plano creado por el para que sea accesible por otros usuarios.
   Será necesaria la vinculación de ese plano con una ubicación real, sea preferiblemente de un punto de venta existente o coordenadas en su defecto (Google Maps). Ver [`Vincular plano`]
 `Vincular plano`: permitir al usuario vincular un plano creado con una ubicación que haga referncia a un punto de venta o coordenadas.

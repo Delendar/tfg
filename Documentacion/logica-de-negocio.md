@@ -83,6 +83,22 @@ Para que el sistema devuelva como `VALIDO`, se han de comprobar que se cumplan t
 
 - `CU-02`: Iniciar sesión.
 
+---
+
+**ID**: RN-20.2
+**Nombre**: Coincidencia de credenciales.
+**Categoría**: Cuentas de usuario.
+**Descripción**: El correo y la contraseña proporcionados deben de estar presentes en la tabla `users` y coincidir en valor en la misma entrada.
+
+**Condiciones de validación**:
+
+1. El correo proporcionado debe de poder recuperarse de la base de datos (existe).
+2. La contraseña proporcionada y encriptada debe de tener el mismo valor que la contraseña recuperada de base de datos relacionada al  
+
+**Acciones del sistema (salidas)**:
+
+**Trazabilidad**:
+
 ## Plantilla
 
 **ID**: RN-

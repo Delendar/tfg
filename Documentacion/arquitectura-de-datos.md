@@ -20,10 +20,14 @@ tabla [users]
 
 Datos a guardar sobre el usuario:
 
-1. `user_id`. PK. Tipo de dato: serial. Identificador numérico
-2. `email`. Tipo de dato: varchar(200). electrónico (único, indexado)
-3. `password`. Tipo de dato: varchar(200). (encriptada)
-4. `username`. Tipo de dato: varchar(50). (único)
+| Nombre de atributo  | Tipo de dato  | Tipo de clave | Constraints       |
+| ------------------- | ------------- | ------------- | ----------------- |
+| `user_id`           | SERIAL        | Primary Key   |                   |
+| `email`             | varchar(200)  |               | UNIQUE, NOT NULL  |
+| `username`          | varchar(50)   |               | UNIQUE, NOT NULL  |
+| `password`          | varchar(200)  |               | NOT NULL          |
+
+Cabe mencionar que las contraseñas se guardarán encriptadas y las comprobaciones para iniciar sesión se realizarán directamente contra el hash encriptado.
 
 Se especifican las funciones CRUD que se deben de implementar para el correcto funcionamiento del sistema.
 
@@ -45,6 +49,15 @@ Datos salientes: void.
 tabla [layouts], [plans] o nombre similar...
 
 Datos a guardar sobre el plano:
+
+| Nombre de atributo  | Tipo de dato  | Tipo de clave | Constraints |
+| ------------------- | ------------- | ------------- | ----------- |
+| `layout_id`         | SERIAL        | Primary Key   |             |
+| `owner_id`          | integer       | FK users table| NOT NULL    |
+| `layout`            | JSONB         |               |             |
+| `creation_date`     | timestamp +TZ |               | NOT NULL    |
+| `update_date`       | timestamp +TZ |               |             |
+| `is_active`         | bool          |               | NOT NULL    |
 
 1. `layout_id`. Tipo de dato: serial. Identificador numérico. (PK)
 2. `owner_id` Tipo de dato: int. Propietario. Usuario creador del plano y el único que puede modificarlo (single value, non-nullable). FK a [users](#usuario)
@@ -81,11 +94,15 @@ Datos a guardar:
 
 1. `poi_layout_id`. Tipo de dato: serial. Principalmente para su uso en la verifiación de si un plano ha sido ya votado o no por un usuario.
 2. `layout_id`. Tipo de dato: int. Identificador de plano (id única, FK a [layout](#planos-de-distribución))
-3. `place_id`. Tipo de dato: varchar(100). Punto de venta relacionado al plano. Hace referencia al identificador único de un punto de interés definido por la API de Google Maps conocido como `Place ID`, que es una cadena alfanumérica. (nullable para los casos que sea un punto de interés no registrado por los servidores de Google Maps)
+3. `place_id`. Tipo de dato: varchar(100). Punto de venta relacionado al plano. Hace referencia al identificador único de un punto de interés definido por la API de Google Maps conocido como `Place ID`, que es una cadena alfanumérica. (nullable para los casos que sea un punto de interés no registrado por los servidores de Google Maps).
 4. `poi_address`. Tipo de dato: varchar(200). Para guardar la dirección del punto de venta en caso de que el punto de venta no esté registrado en Google Maps. Este dato no podrá ser nulo por las siguientes razones:
    1. Si el usuario indica un POI (punto de interés de Google Maps): mediante la API será posible obtener la dirección física del punto de venta.
    2. Si el usuario NO indica un POI: el usuario ser verá obligado a propocionar la dirección física del punto de venta al que hace referencia este plano de distribución.
 5. `num_upvotes`. Tipo de dato: smallint(int2). Número de upvotes otorgados por los usuarios para ofrecer una forma rápida y visual de los planos mejor valorados.
+
+Por decisiones de velocidad para consultar se crearan indexados a los siguientes campos:
+
+- `place_id`. Para su rápida recuperación cuando un usuario quiera ver los layouts registrados para un punto de interés.
 
 Queries útiles más allá de los básicos CRUD:
 Query 1 - Recuperar todos los planos de un POI. (Útil para que un usuario pueda recuperar todos los posibles Layouts guardados que pueda tener el sistema sobre un POI)
@@ -120,7 +137,7 @@ Lista para normalizar los productos para consecuente uso estadístico en el sist
 Datos a guardar:
 
 1. `item_id`. Tipo de dato: serial. Identificador único
-2. `name`. Tipo de dato: varchar(100). Nombre de producto.
+2. `name`. Tipo de dato: varchar(100). Nombre de producto. NOT NULL, UNIQUE.
 
 ## Listas de la compra
 
@@ -132,10 +149,14 @@ Datos a guardar:
 
 1. `list_id`. Tipo de dato: serial. PK Identificador único
 2. `user_id`. Tipo de dato: int. FK a [user](#usuario)
-3. `is_active`. Tipo de dato: smallint(int2).Bool para indicar si la lista sigue siendo accessible por el usuario para ser recuperada o ha sido eliminada. DEFAULT A TRUE No se eliminará para mentener información para el sistema de recomendaciones.
+3. `is_active`. Tipo de dato: bool. Para indicar si la lista sigue siendo accessible por el usuario para ser recuperada o ha sido eliminada. DEFAULT A TRUE No se eliminará para mentener información para el sistema de recomendaciones.
 4. `creation_date`. Tipo de dato: timestamp with time zone.Fecha de creación de la lista
 5. `deactivation_date`. Tipo de dato: timestamp with time zone.Fecha en la que la lista ha dejado de estar activa (se actualiza `is_active` a FALSE) y por ende inaccesible para el usuario, es decir, la ha borrado.
 6. `num_items`. Tipo de dato: smallint(int2). Numero de items en la lista para saber si se pueden añadir más o no. Un límite alto pero que no permita meter infinitos productos. i.e. 100 items.
+
+Por razones de velocidad de respuesta se crearan índices para los siguientes atributos:
+
+- `user_id`, así al querer recuperar las listas de la compra del usuario será más rápido.
 
 tabla [shopping_list_item]
 
@@ -182,7 +203,7 @@ Datos a guardar:
 
 1. `item_price_id`. Tipo de dato: serial. PK. Identificador único.
 2. `site_id`. Tipo de dato: int. FK a [sites](#centros-compatibles)
-3. `item_id`. Tipo de dato: int.FK a [items_catalog](#normalización-de-productos)
+3. `item_id`. Tipo de dato: int. FK a [items_catalog](#normalización-de-productos)
 4. `item_name`. Tipo de dato: varchar(100). Nombre del producto scrapeado.
 5. `item_brand`. Tipo de dato: varchar(50). Nombre de la marca del producto scrapeado.
 6. `price`. Tipo de dato: numeric(10,2). Precio del item a última actualización.
