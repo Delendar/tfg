@@ -163,7 +163,160 @@ Backend desarrollado en C#, .NET y PostgreSQL.
 
 ### Arquitectura para backend
 
-Pendiente de decisión.
+**Decisión: Clean Architecture en su variante pragmática, distribuida en cuatro proyectos.**
+
+```
+src/
+├── Tfg.Domain/          # Entidades, enums y reglas de negocio (RN). Sin dependencias externas.
+├── Tfg.Application/     # Casos de uso (CU), interfaces de puertos, DTOs y validadores.
+├── Tfg.Infrastructure/  # EF Core y Npgsql, AngleSharp, Google Maps, IA, JWT, correo.
+└── Tfg.Api/             # Controladores, inyección de dependencias, middleware y OpenAPI.
+tests/
+├── Tfg.Domain.Tests/
+├── Tfg.Application.Tests/
+└── Tfg.Api.IntegrationTests/
+```
+
+Regla de dependencias: `Domain` no referencia ningún otro proyecto; `Application` referencia
+únicamente a `Domain`; `Infrastructure` referencia a `Application` e implementa las interfaces que
+esta declara; `Api` referencia a `Infrastructure` exclusivamente para el registro de dependencias
+en el arranque (*composition root*), mientras que el código de sus controladores solo interactúa
+con `Application`.
+
+Esta estructura constituye una evolución de la esbozada en
+[file_structure.md](./file_structure.md): el proyecto `Core` se divide en `Domain` y `Application`,
+y `Data` pasa a denominarse `Infrastructure`, dado que en él no reside únicamente el acceso a datos
+sino también el resto de integraciones externas.
+
+Justificación:
+
+1. **Correspondencia con la especificación existente.** La capa `Application` se organiza por casos
+   de uso y la capa `Domain` alberga las reglas de negocio, lo que produce una correspondencia
+   prácticamente unívoca con los identificadores `CU-NN` de
+   [especificacion-funcional.md](./especificacion-funcional.md) y `RN-NN` de
+   [logica-de-negocio.md](./logica-de-negocio.md). Esto permite mantener la trazabilidad entre la
+   especificación y la implementación:
+
+   ```
+   CU-01 Registrar usuario   →  Application/Users/RegisterUser/RegisterUserHandler.cs
+   RN-10.1, RN-10.2, RN-10.3 →  Domain/Users/UserRules.cs + validador en Application
+   ```
+
+2. **Aislamiento de las integraciones externas.** El sistema depende de cuatro servicios externos:
+   la API de Google Maps, los catálogos web de los puntos de venta compatibles, el modelo de
+   inteligencia artificial para la sugerencia de recetas y el servicio de correo electrónico para
+   la verificación de cuentas. La inversión de dependencias permite que `Application` declare los
+   puertos (`IPriceScraper`, `IPlaceLookup`, `IRecipeSuggester`) y que `Infrastructure` aporte sus
+   implementaciones, de modo que la lógica de negocio pueda probarse sin acceso a la red y que un
+   cambio en el HTML de un catálogo afecte a una única clase de infraestructura.
+3. **Testabilidad de los componentes algorítmicos.** La conversión de un plano a grafo, la
+   optimización de rutas y el sistema recomendador por co-ocurrencia constituyen lógica pura, sin
+   dependencia del mecanismo de persistencia. Situarlos en `Domain` y `Application` permite
+   verificarlos mediante pruebas unitarias sin necesidad de una instancia de PostgreSQL.
+4. **Verificación de la arquitectura en tiempo de compilación.** La separación en cuatro proyectos,
+   frente a la separación en carpetas de un único proyecto, hace que el compilador impida
+   introducir dependencias que violen la regla enunciada: al no referenciar `Domain` a EF Core,
+   resulta imposible acoplar el dominio al mecanismo de persistencia de forma inadvertida.
+
+Decisiones pragmáticas adoptadas para evitar la ceremonia habitualmente asociada a esta
+arquitectura:
+
+- **No se emplea un patrón repositorio genérico.** `DbSet<T>` constituye ya una implementación del
+  patrón repositorio y `DbContext` una implementación de unidad de trabajo, por lo que envolverlos
+  en un `IRepository<T>` añade una capa que además limita el uso de LINQ y de carga relacionada.
+  En su lugar, `Application` declara una interfaz `IAppDbContext` que expone los `DbSet` y
+  `SaveChangesAsync`, implementada por el `AppDbContext` de `Infrastructure`. Se definirán
+  repositorios específicos únicamente donde exista complejidad real de consulta, como en las
+  consultas de co-ocurrencia del sistema recomendador.
+- **No se emplea MediatR.** El desacoplamiento entre controlador y caso de uso que proporciona no
+  resulta necesario a esta escala, e introduce un nivel de indirección que dificulta el seguimiento
+  del flujo de ejecución. Los manejadores de caso de uso se inyectan directamente en los
+  controladores.
+- **Modelado de dominio rico aplicado de forma selectiva.** No se adopta el conjunto de patrones
+  tácticos de DDD de forma generalizada. Sí se aplica al plano de distribución, por ser el único
+  concepto con invariantes suficientemente ricas —ya especificadas en
+  [diseño-tfg.md](./diseño-tfg.md#planos-validacion)—, que se modela como un objeto de dominio
+  responsable de su propia validación en lugar de como una cadena JSON validada en el controlador.
+
+Alternativas descartadas:
+
+- **Arquitectura en N capas clásica** (controlador, servicio, repositorio): más sencilla de
+  comprender, pero sus dependencias apuntan hacia la infraestructura, de modo que la lógica de
+  negocio queda acoplada a EF Core y su verificación exige una base de datos.
+- **Vertical Slice Architecture**: adecuada para APIs extensas desarrolladas por equipos, en las
+  que cada funcionalidad evoluciona de forma independiente. Se descarta porque el sistema
+  recomendador, el enrutado y la validación de planos se emplean desde varias funcionalidades, lo
+  que induciría duplicación o la aparición de un módulo compartido que reintroduce las capas.
+- **Microservicios**: desproporcionado para un proyecto desarrollado por una sola persona y con un
+  único destino de despliegue.
+
+### Exposición de la API
+
+**Decisión: controladores (`ApiController`), en lugar de Minimal APIs.**
+
+Se sustituye así el enfoque del andamiaje inicial generado por la plantilla de .NET. Justificación:
+la agrupación por recurso se ajusta al volumen de endpoints previsto, las convenciones del atributo
+`[ApiController]` aportan comportamientos útiles de forma automática —como la respuesta 400 ante un
+modelo inválido— y la documentación disponible es más abundante. Las Minimal APIs resultan
+ventajosas en APIs reducidas o con requisitos de rendimiento estrictos; con el número de endpoints
+estimado obligarían a definir convenciones propias de agrupación.
+
+Los errores se devuelven conforme a `ProblemDetails` (RFC 7807) mediante un middleware de manejo de
+excepciones, que traduce los códigos de error definidos en las reglas de negocio
+(`ERROR_EMAIL_ALREADY_EXISTS`, `ERROR_EMAIL_INVALID`, etc.) a los códigos de estado HTTP
+correspondientes.
+
+### Autenticación y gestión de sesión
+
+**Decisión: token de acceso JWT de vida corta acompañado de un token de refresco persistido y
+revocable.**
+
+Un JWT es autocontenido y se valida mediante su firma, sin consultar ningún almacén, por lo que no
+puede invalidarse antes de su expiración. Esto entra en conflicto con las post-condiciones
+especificadas para el cierre de sesión y para la eliminación de cuenta, que exigen la invalidación
+del token.
+
+El esquema adoptado resuelve dicho conflicto: el token de acceso mantiene una vigencia breve
+(aproximadamente 15 minutos) y se valida sin estado, mientras que el token de refresco se almacena
+en base de datos y puede revocarse. El cierre de sesión y la eliminación de cuenta revocan el token
+de refresco, de modo que la sesión no puede prolongarse más allá de la vigencia restante del token
+de acceso. Requiere una tabla adicional para los tokens de refresco y un endpoint de renovación.
+
+Alternativas descartadas:
+
+- **Lista de revocación**: más simple, pero exige consultar el almacén de tokens revocados en cada
+  petición, lo que anula la principal ventaja de un token autocontenido.
+- **Relajar el requisito** (expiración por tiempo únicamente): sin coste de implementación, pero
+  obliga a reescribir las post-condiciones de los casos de uso afectados y degrada la seguridad
+  ante el robo de un token.
+
+### Persistencia
+
+Migraciones gestionadas con EF Core mediante enfoque *code-first*, residentes en
+`Tfg.Infrastructure`. Las entidades se definen como POCOs en `Tfg.Domain` y su configuración se
+realiza mediante la API fluida en `Tfg.Infrastructure`, con el fin de que el dominio no dependa de
+EF Core.
+
+Para respetar las convenciones de nomenclatura de PostgreSQL establecidas en
+[arquitectura-de-datos.md](./arquitectura-de-datos.md) se emplea el paquete
+`EFCore.NamingConventions`, que traduce automáticamente los identificadores en `PascalCase` de las
+entidades de C# a `snake_case` en la base de datos, evitando anotar cada propiedad manualmente.
+
+### Procesos en segundo plano
+
+**Decisión: `BackgroundService` con `PeriodicTimer`, alojado en el proceso de la API.**
+
+El escaneo de precios no responde a una petición HTTP, sino a una ejecución programada. Un servicio
+alojado nativo de ASP.NET Core resulta suficiente para ejecuciones periódicas y no introduce
+dependencias adicionales. La orquestación reside en `Application` y el análisis del HTML mediante
+AngleSharp en `Infrastructure`.
+
+Consideración de implementación: un `BackgroundService` se registra con ámbito *singleton*,
+mientras que `DbContext` se registra con ámbito *scoped*, por lo que resulta necesario crear un
+ámbito por ejecución mediante `IServiceScopeFactory` en lugar de inyectar el contexto directamente.
+
+Si en el futuro se requiriesen reintentos, historial de ejecuciones o un panel de control, podría
+sustituirse por Hangfire sin alterar la lógica de scraping.
 
 ### Object Relational Mapper
 
@@ -179,7 +332,10 @@ NuGet
 
 ### Documentación de API
 
-Swagger
+Documento OpenAPI generado con `Microsoft.AspNetCore.OpenApi` (ya incluido en el proyecto), expuesto
+únicamente en el entorno de desarrollo. Nótese que las plantillas de .NET 9 ya no incorporan
+Swashbuckle, por lo que la interfaz de exploración —Swagger UI o Scalar— debe añadirse como paquete
+aparte si se desea.
 
 ## Frameworks externos (librerías)
 
