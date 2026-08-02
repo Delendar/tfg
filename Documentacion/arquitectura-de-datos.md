@@ -26,6 +26,7 @@ Datos a guardar sobre el usuario:
 | `email`             | varchar(200)  |               | UNIQUE, NOT NULL  |
 | `username`          | varchar(50)   |               | UNIQUE, NOT NULL  |
 | `password`          | varchar(200)  |               | NOT NULL          |
+| `is_verified`       | bool          |               | NOT NULL          |
 
 Cabe mencionar que las contraseñas se guardarán encriptadas y las comprobaciones para iniciar sesión se realizarán directamente contra el hash encriptado.
 
