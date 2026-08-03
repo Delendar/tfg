@@ -1,419 +1,349 @@
-# Estructura de Proyecto - Aplicación Web Responsive
+# Estructura del proyecto
 
-Guía para la estructura de directorios, arquitectura y buenas prácticas para una aplicación web full-stack con TypeScript/React (frontend), C#/.NET (backend) y PostgreSQL (base de datos).
+Estructura de directorios de la aplicación, derivada de las decisiones recogidas en
+[stack_tech.md](./stack_tech.md). Este documento describe **dónde va cada cosa**; la justificación
+de por qué se eligió cada tecnología y cada arquitectura reside en aquel documento.
 
-## Estructura General del Proyecto
+La versión anterior de este documento, una plantilla genérica previa a las decisiones de
+arquitectura, se conserva en [file_structure_old.md](./file_structure_old.md) a efectos de
+comparación.
 
-```
-dev/
-├── frontend/                 # Aplicación React (TypeScript)
-├── backend/                  # API C# / .NET
-├── docs/                     # Documentación general
-├── .env.example              # Variables de entorno ejemplo
-├── docker-compose.yml        # Configuración de contenedores (opcional)
-└── README.md                 # Descripción del proyecto
-```
-
-## 1. Frontend Structure (React + TypeScript)
+## Estructura general
 
 ```
-frontend/
+tfg/
+├── Backend/                  # API C# / .NET (Clean Architecture)
+│   ├── src/
+│   └── tests/
+├── tfgweb/                   # Aplicación React (SPA, TypeScript)
+├── Documentacion/            # Documentación del TFG y memoria
+├── tfgapp.sln                # Solución de Visual Studio
+└── README.md
+```
+
+Se conservan los nombres de directorio ya existentes (`Backend`, `tfgweb`); la reorganización
+afecta a su contenido interno.
+
+---
+
+## 1. Frontend (`tfgweb/`)
+
+SPA con React 19, TypeScript y Vite, organizada como **monolito modular por funcionalidades**. El
+criterio de organización es la funcionalidad, no el tipo de fichero: todo lo relativo a los planos
+—componentes, llamadas a la API, esquemas de validación, estado— reside junto, en lugar de repartido
+entre carpetas `components/`, `services/` y `hooks/` globales.
+
+```
+tfgweb/
 ├── public/
-│   ├── index.html
-│   ├── favicon.ico
-│   └── assets/               # Imágenes, fuentes, archivos estáticos
+│   ├── favicon.svg
+│   └── icons.svg
 │
 ├── src/
-│   ├── App.tsx               # Componente raíz
-│   ├── index.tsx             # Punto de entrada
-│   ├── index.css             # Estilos globales
+│   ├── main.tsx                    # Punto de entrada
+│   ├── index.css                   # Directiva de Tailwind y tokens de diseño
 │   │
-│   ├── components/           # Componentes reutilizables
-│   │   ├── common/           # UI genéricos (Button, Input, Modal, etc.)
-│   │   ├── layout/           # Layout (Header, Sidebar, Footer, etc.)
-│   │   └── features/         # Componentes específicos de features
-│   │       └── GridPlanner/  # Componente para Gridstack.js
+│   ├── app/                        # Composición de la aplicación
+│   │   ├── router.tsx              # Definición de rutas y carga diferida
+│   │   ├── providers.tsx           # QueryClientProvider y proveedores globales
+│   │   └── layouts/                # AppLayout, AuthLayout
 │   │
-│   ├── pages/                # Páginas completas (rutas principales)
-│   │   ├── Dashboard.tsx
-│   │   ├── Editor.tsx        # Página del editor de planos
-│   │   ├── NotFound.tsx
-│   │   └── ...
+│   ├── features/                   # Un módulo por área funcional
+│   │   ├── auth/
+│   │   │   ├── api/                # Hooks de TanStack Query (useLogin, useRegister)
+│   │   │   ├── components/
+│   │   │   ├── pages/              # LoginPage, RegisterPage, ProfilePage
+│   │   │   ├── schemas/            # Esquemas Zod (RN-10, RN-20)
+│   │   │   ├── store.ts            # useAuthStore (Zustand + persist)
+│   │   │   └── types.ts
+│   │   │
+│   │   ├── planos/
+│   │   │   ├── api/
+│   │   │   ├── components/
+│   │   │   │   ├── editor/         # Integración con Gridstack
+│   │   │   │   └── viewer/         # Visualización en solo lectura
+│   │   │   ├── pages/              # BibliotecaPage, EditorPage, PlanoPage
+│   │   │   ├── lib/                # Conversión DTO <-> Gridstack, validación del plano
+│   │   │   ├── store.ts            # useEditorStore (plano en edición, herramienta activa)
+│   │   │   └── types.ts
+│   │   │
+│   │   ├── listas/                 # Listas de la compra
+│   │   ├── puntos-venta/           # Google Maps, suscripciones, comparativa de precios
+│   │   └── recomendaciones/        # Productos recomendados y sugerencia de recetas
 │   │
-│   ├── hooks/                # Custom React hooks
-│   │   ├── useGridstack.ts   # Hook para Gridstack
-│   │   ├── useFetch.ts       # Hook para peticiones HTTP
-│   │   └── useResponsive.ts  # Hook para diseño responsive
+│   ├── components/
+│   │   ├── ui/                     # Componentes de shadcn/ui (código propio del repositorio)
+│   │   └── common/                 # Componentes compartidos entre funcionalidades
 │   │
-│   ├── services/             # Lógica de negocio, APIs
-│   │   ├── api.ts            # Configuración axios/fetch
-│   │   ├── authService.ts
-│   │   ├── dataService.ts
-│   │   └── gridstackService.ts  # Integraciones con Gridstack
+│   ├── hooks/                      # Hooks transversales (useResponsive, useDebounce)
 │   │
-│   ├── types/                # Tipos TypeScript compartidos
-│   │   ├── index.ts
-│   │   ├── models.ts         # Modelos de datos
-│   │   └── api.ts            # Tipos de respuestas API
+│   ├── lib/
+│   │   ├── api-client.ts           # Envoltorio de fetch: token JWT, refresco, ProblemDetails
+│   │   ├── query-client.ts         # Configuración de TanStack Query
+│   │   └── utils.ts                # Utilidad cn() requerida por shadcn/ui
 │   │
-│   ├── utils/                # Funciones utilitarias
-│   │   ├── formatters.ts     # Formateo de datos
-│   │   ├── validators.ts     # Validaciones
-│   │   └── helpers.ts        # Utilidades generales
+│   ├── stores/
+│   │   └── ui-store.ts             # useUiStore (tema, barra lateral, modales)
 │   │
-│   ├── store/                # Estado global (Redux, Zustand, Context)
-│   │   ├── store.ts
-│   │   ├── slices/           # Redux slices o atoms
-│   │   └── selectors.ts
-│   │
-│   ├── styles/               # Estilos globales
-│   │   ├── variables.css     # Variables CSS (colores, espaciado)
-│   │   ├── responsive.css    # Media queries compartidas
-│   │   └── animations.css    # Animaciones reutilizables
-│   │
+│   ├── types/                      # Tipos compartidos entre funcionalidades
 │   └── config/
-│       └── constants.ts      # Constantes (URLs, timeouts, etc.)
+│       └── env.ts                  # Lectura tipada de las variables VITE_*
 │
-├── .env.local                # Variables de entorno (no committear)
-├── .eslintrc.json
-├── .prettierrc
-├── tsconfig.json
-├── vite.config.ts            # Configuración Vite (o webpack)
+├── .env.local                      # Variables de entorno (no se versiona)
+├── .oxlintrc.json
+├── components.json                 # Configuración de shadcn/ui
+├── tsconfig.json / tsconfig.app.json / tsconfig.node.json
+├── vite.config.ts
 └── package.json
-
 ```
 
-### Frontend - Dependencias Recomendadas
+### Reglas de organización
+
+1. **Un módulo de `features/` no importa del interior de otro.** Si dos funcionalidades necesitan
+   lo mismo, ese elemento asciende a `components/common/`, `hooks/` o `lib/`. Esta regla es lo que
+   evita que el monolito modular degenere en un monolito sin más.
+2. **Las páginas se cargan de forma diferida** desde `app/router.tsx` mediante `React.lazy` y
+   `Suspense`. Resulta especialmente relevante en `planos/`, cuyo editor arrastra la librería
+   Gridstack: no debe descargarse al abrir la pantalla de inicio de sesión.
+3. **`components/ui/` no se edita a mano salvo por necesidad.** Son los componentes generados por la
+   CLI de shadcn/ui; se personalizan mediante los tokens de diseño definidos en `index.css`.
+4. **El estado de servidor no se guarda en Zustand.** Planos, listas, precios y puntos de venta se
+   consultan mediante hooks de TanStack Query situados en `features/<x>/api/`. Los stores de Zustand
+   contienen exclusivamente estado de cliente.
+5. **Los esquemas Zod son la fuente única de los tipos de entrada.** Se definen en
+   `features/<x>/schemas/` y el tipo de TypeScript se deriva con `z.infer`, evitando mantener por
+   separado el esquema de validación y la interfaz.
+
+### Dependencias principales
+
 ```json
 {
   "dependencies": {
-    "react": "^18.x",
-    "react-dom": "^18.x",
-    "react-router-dom": "^6.x",
-    "gridstack": "^7.x",
-    "axios": "^1.x",
-    "typescript": "^5.x"
+    "react": "^19",
+    "react-dom": "^19",
+    "react-router": "^8",
+    "@tanstack/react-query": "^5",
+    "zustand": "^5",
+    "react-hook-form": "^7",
+    "zod": "^4",
+    "gridstack": "^13",
+    "tailwind-merge": "^3",
+    "clsx": "^2",
+    "class-variance-authority": "^0.7"
   },
   "devDependencies": {
-    "vite": "^5.x",
-    "@vitejs/plugin-react": "^4.x",
-    "eslint": "^8.x",
-    "prettier": "^3.x"
+    "vite": "^8",
+    "@vitejs/plugin-react": "^6",
+    "babel-plugin-react-compiler": "^1",
+    "tailwindcss": "^4",
+    "@tailwindcss/vite": "^4",
+    "oxlint": "^1",
+    "typescript": "~6",
+    "vitest": "^4",
+    "@testing-library/react": "^16"
   }
 }
 ```
 
-## 2. Backend Structure (C# / .NET)
+Versiones mayores comprobadas frente al registro de npm en agosto de 2026; conviene reconfirmarlas
+en el momento de la instalación.
+
+Los componentes de shadcn/ui incorporan sus propias dependencias de Radix UI (`@radix-ui/react-*`)
+a medida que se añaden mediante la CLI.
+
+### Diseño responsive
+
+Se emplean los breakpoints por defecto de Tailwind con enfoque *mobile-first* (`sm:` 640px,
+`md:` 768px, `lg:` 1024px, `xl:` 1280px), en lugar de definir variables CSS propias.
+
+Consideración específica del editor de planos: Gridstack aplica su propio CSS de posicionamiento
+absoluto sobre los nodos que genera. Las utilidades de Tailwind se emplean para el **aspecto del
+contenido** de cada celda (color según el tipo de sección, tipografía, iconos), nunca para su
+**geometría**, que gestiona la librería. En pantallas estrechas conviene desactivar el arrastre y el
+redimensionado (`disableDrag`, `disableResize`) y ofrecer el plano en modo de visualización.
+
+---
+
+## 2. Backend (`Backend/`)
+
+Clean Architecture en cuatro proyectos. La regla de dependencias es
+`Api → Application → Domain`, con `Infrastructure → Application`; `Api` referencia a
+`Infrastructure` únicamente para registrar servicios en el arranque.
 
 ```
-backend/
+Backend/
 ├── src/
-│   ├── MyApp.API/            # Proyecto principal (API)
-│   │   ├── Controllers/
-│   │   │   ├── AuthController.cs
-│   │   │   ├── DataController.cs
-│   │   │   ├── GridstackController.cs
-│   │   │   └── WebScraperController.cs
-│   │   │
-│   │   ├── Models/
-│   │   │   ├── Request/      # DTOs de entrada
-│   │   │   ├── Response/     # DTOs de salida
-│   │   │   └── Domain/       # Entidades del dominio
-│   │   │
-│   │   ├── Services/         # Lógica de negocio
-│   │   │   ├── GridstackService.cs
-│   │   │   ├── ScraperService.cs (usa AngleSharp)
-│   │   │   ├── AuthService.cs
-│   │   │   └── IService.cs   # Interfaces
-│   │   │
-│   │   ├── Middleware/       # Middlewares personalizados
-│   │   │   ├── ErrorHandlingMiddleware.cs
-│   │   │   ├── AuthenticationMiddleware.cs
-│   │   │   └── CorsMiddleware.cs
-│   │   │
-│   │   ├── Program.cs        # Configuración de la app
-│   │   ├── appsettings.json
-│   │   └── appsettings.Development.json
+│   ├── Tfg.Domain/                 # Sin dependencias de otros proyectos ni de EF Core
+│   │   ├── Common/                 # Tipos base, errores de dominio
+│   │   ├── Users/                  # User, UserRules (RN-10, RN-20)
+│   │   ├── Layouts/                # Layout, LayoutCell, SectionType — invariantes del plano
+│   │   ├── ShoppingLists/
+│   │   ├── PointsOfSale/
+│   │   └── Pricing/
 │   │
-│   ├── MyApp.Data/           # Proyecto de datos (EF Core)
-│   │   ├── AppDbContext.cs
-│   │   ├── Configurations/   # Configuraciones de entidades
-│   │   ├── Migrations/       # Migraciones de BD
-│   │   └── Repositories/     # Patrón Repository
+│   ├── Tfg.Application/            # Un directorio por caso de uso
+│   │   ├── Common/
+│   │   │   ├── Interfaces/         # IAppDbContext, IPriceScraper, IPlaceLookup,
+│   │   │   │                       # IRecipeSuggester, ITokenService, IPasswordHasher
+│   │   │   └── Models/             # DTOs compartidos, resultados paginados
+│   │   ├── Users/
+│   │   │   ├── RegisterUser/       # CU-01: Command, Handler, Validator
+│   │   │   ├── LoginUser/          # CU-02
+│   │   │   ├── ChangePassword/
+│   │   │   └── DeleteAccount/
+│   │   ├── Layouts/                # Creación (patrón ID First), edición, vinculación, importación
+│   │   ├── ShoppingLists/
+│   │   ├── Recommendations/        # Recomendador por co-ocurrencia
+│   │   ├── Routing/                # Conversión de plano a grafo y cálculo de rutas
+│   │   └── Pricing/                # Orquestación del escaneo y comparativa de precios
 │   │
-│   └── MyApp.Core/           # Proyecto core (lógica compartida)
-│       ├── Entities/
-│       ├── Interfaces/
-│       ├── Exceptions/
-│       └── Constants.cs
+│   ├── Tfg.Infrastructure/
+│   │   ├── Persistence/
+│   │   │   ├── AppDbContext.cs     # Implementa IAppDbContext
+│   │   │   ├── Configurations/     # Configuración con API fluida (una por entidad)
+│   │   │   ├── Migrations/         # Migraciones de EF Core
+│   │   │   └── Queries/            # Consultas específicas (co-ocurrencia, planos por POI)
+│   │   ├── Identity/               # Emisión de JWT, hashing, tokens de refresco
+│   │   ├── Scraping/               # AngleSharp: un adaptador por sitio compatible
+│   │   ├── Maps/                   # Cliente de la API de Google Maps
+│   │   ├── Ai/                     # Cliente del modelo para sugerencia de recetas
+│   │   ├── BackgroundJobs/         # PriceScrapingService (BackgroundService)
+│   │   └── DependencyInjection.cs  # AddInfrastructure()
+│   │
+│   └── Tfg.Api/
+│       ├── Controllers/            # AuthController, LayoutsController, ShoppingListsController...
+│       ├── Middleware/             # ExceptionHandlingMiddleware -> ProblemDetails
+│       ├── Program.cs
+│       ├── appsettings.json
+│       └── appsettings.Development.json
 │
-├── tests/
-│   ├── MyApp.Tests.Unit/
-│   ├── MyApp.Tests.Integration/
-│   └── MyApp.Tests.E2E/
-│
-├── .env
-├── appsettings.json
-└── MyApp.sln
-
+└── tests/
+    ├── Tfg.Domain.Tests/           # Invariantes del plano, reglas de negocio
+    ├── Tfg.Application.Tests/      # Casos de uso con dobles de prueba de los puertos
+    └── Tfg.Api.IntegrationTests/   # WebApplicationFactory sobre PostgreSQL
 ```
 
-### Backend - Estructura de Carpetas Detallada
+### Reglas de organización
 
-**Controllers/** - Endpoints REST
-```csharp
-[ApiController]
-[Route("api/[controller]")]
-public class GridstackController : ControllerBase
-{
-    // GET, POST, PUT, DELETE endpoints
-}
-```
+1. **`Tfg.Domain` no referencia ningún paquete de infraestructura.** Las entidades son POCOs; su
+   correspondencia con las tablas se configura con la API fluida en
+   `Infrastructure/Persistence/Configurations/`. Si aparece un `using Microsoft.EntityFrameworkCore`
+   en `Domain`, la arquitectura se ha roto.
+2. **Un directorio por caso de uso en `Application`**, nombrado según el `CU-NN` correspondiente de
+   [especificacion-funcional.md](./especificacion-funcional.md). Cada uno contiene su comando o
+   consulta, su manejador y su validador.
+3. **Toda dependencia externa se declara como interfaz en `Application/Common/Interfaces/`** y se
+   implementa en `Infrastructure`. Esto permite verificar los casos de uso sin red ni base de datos.
+4. **No se define un repositorio genérico.** `Application` accede a los datos a través de
+   `IAppDbContext`; se añaden consultas específicas en `Persistence/Queries/` solo donde exista
+   complejidad real.
+5. **Los controladores no contienen lógica**: validan el modelo de entrada, invocan el manejador
+   correspondiente y traducen el resultado a una respuesta HTTP.
 
-**Services/** - Lógica de negocio
-```csharp
-public interface IGridstackService
-{
-    Task<GridLayout> GetLayoutAsync(int userId);
-    Task SaveLayoutAsync(int userId, GridLayout layout);
-}
-
-public class GridstackService : IGridstackService
-{
-    // Implementación usando AngleSharp para web scraping si es necesario
-}
-```
-
-**Models/** - Estructuras de datos
-```
-Models/
-├── Request/
-│   ├── CreateLayoutRequest.cs
-│   └── UpdateLayoutRequest.cs
-├── Response/
-│   ├── LayoutResponse.cs
-│   └── ApiResponse.cs
-└── Domain/
-    ├── User.cs
-    ├── GridLayout.cs
-    └── GridItem.cs
-```
-
-## 3. Base de Datos (PostgreSQL)
+### Correspondencia con la especificación
 
 ```
-database/
-├── migrations/               # Scripts SQL versionados
-│   ├── 001_InitialSchema.sql
-│   ├── 002_AddGridLayout.sql
-│   └── ...
-│
-└── seeds/                    # Datos iniciales
-    └── seed_data.sql
+CU-01 Registrar usuario     →  Application/Users/RegisterUser/
+RN-10.1/10.2/10.3           →  Domain/Users/UserRules.cs + RegisterUserValidator
+Validación del plano        →  Domain/Layouts/Layout.cs  (diseño-tfg.md#planos-validacion)
+Query de co-ocurrencia      →  Infrastructure/Persistence/Queries/
 ```
 
-### Entidades Principales
-```sql
--- Usuarios
-CREATE TABLE users (
-    id SERIAL PRIMARY KEY,
-    email VARCHAR(255) UNIQUE NOT NULL,
-    password_hash VARCHAR(255) NOT NULL,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-);
+---
 
--- Layouts de Gridstack
-CREATE TABLE grid_layouts (
-    id SERIAL PRIMARY KEY,
-    user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
-    layout_data JSONB NOT NULL,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-);
+## 3. Base de datos
 
--- Items del grid
-CREATE TABLE grid_items (
-    id SERIAL PRIMARY KEY,
-    layout_id INTEGER REFERENCES grid_layouts(id) ON DELETE CASCADE,
-    position_x INTEGER,
-    position_y INTEGER,
-    width INTEGER,
-    height INTEGER,
-    content JSONB
-);
+El esquema —tablas, tipos, claves, índices y consultas— está definido en
+[arquitectura-de-datos.md](./arquitectura-de-datos.md), que es su fuente única. No se replica aquí
+para evitar divergencias entre documentos.
 
--- Índices para optimización
-CREATE INDEX idx_users_email ON users(email);
-CREATE INDEX idx_grid_layouts_user_id ON grid_layouts(user_id);
+Las migraciones se generan con EF Core mediante enfoque *code-first* y residen en
+`Backend/src/Tfg.Infrastructure/Persistence/Migrations/`; no se escriben scripts SQL a mano. La
+traducción de identificadores `PascalCase` a `snake_case` la realiza automáticamente el paquete
+`EFCore.NamingConventions`, conforme a las convenciones establecidas en el documento de
+arquitectura de datos.
+
+---
+
+## 4. Variables de entorno
+
+### Frontend (`tfgweb/.env.local`)
+
+```
+VITE_API_URL=http://localhost:5058/api
+VITE_GOOGLE_MAPS_API_KEY=
 ```
 
-## 4. Responsiveness & Mobile Design
+Todo lo expuesto mediante el prefijo `VITE_` se incrusta en el paquete servido al navegador y es
+por tanto público. Ninguna credencial que no deba ser visible puede residir aquí: la clave de Google
+Maps ha de restringirse por dominio desde la consola de Google Cloud.
 
-### Breakpoints CSS Recomendados
-```css
-/* Variables en styles/variables.css */
-:root {
-    --breakpoint-mobile: 480px;
-    --breakpoint-tablet: 768px;
-    --breakpoint-desktop: 1024px;
-    --breakpoint-wide: 1280px;
-}
+### Backend (`Backend/src/Tfg.Api`)
 
-/* Media queries */
-@media (max-width: 480px) { /* Mobile */ }
-@media (min-width: 481px) and (max-width: 768px) { /* Tablet */ }
-@media (min-width: 769px) { /* Desktop */ }
+En desarrollo se emplea el gestor de secretos de .NET (`dotnet user-secrets`) en lugar de
+`appsettings.Development.json`, para no versionar credenciales:
+
+```
+ConnectionStrings__DefaultConnection=Host=localhost;Database=tfg;Username=postgres;Password=...
+Jwt__Secret=
+Jwt__AccessTokenMinutes=15
+Jwt__RefreshTokenDays=7
+GoogleMaps__ApiKey=
+Ai__ApiKey=
 ```
 
-### Gridstack.js en Responsive
-```typescript
-// Hook personalizado para Gridstack responsive
-export const useGridstack = () => {
-    useEffect(() => {
-        const options = {
-            float: true,
-            disableDrag: window.innerWidth < 768,  // Deshabilitar drag en móvil
-            disableResize: window.innerWidth < 768,
-            cellHeight: window.innerWidth < 768 ? 'auto' : 80,
-            margin: 10
-        };
-        
-        GridStack.init(options);
-        
-        // Escuchar cambios de tamaño
-        window.addEventListener('resize', handleResize);
-    }, []);
-};
-```
+---
 
-## 5. Buenas Prácticas
+## 5. Comandos
 
 ### Frontend
 
-- ✅ **Componentes**: Mantener pequeños y reutilizables
-- ✅ **TypeScript**: Usar types estrictos, evitar `any`
-- ✅ **Performance**: Lazy loading, code splitting por rutas
-- ✅ **Testing**: Jest + React Testing Library
-- ✅ **Estilos**: CSS Modules o Tailwind para evitar conflictos
-- ✅ **Accesibilidad**: ARIA labels, navegación por teclado
-- ✅ **Gridstack**: Guardar estado en base de datos después de cambios
-- ✅ **Mobile**: Viewport meta tag, touch events
+```bash
+cd tfgweb
+npm run dev
+npm run build          # tsc -b && vite build
+npm run lint           # oxlint
+npx shadcn@latest add <componente>
+```
 
 ### Backend
 
-- ✅ **API RESTful**: Endpoints claros, status codes apropiados
-- ✅ **Validación**: Validar en servidor, nunca confiar en cliente
-- ✅ **Autenticación**: JWT o sesiones, HTTPS obligatorio
-- ✅ **CORS**: Configurar correctamente para frontend
-- ✅ **Logging**: Registrar errores y eventos importantes
-- ✅ **Testing**: Unit tests para servicios, Integration tests para API
-- ✅ **AngleSharp**: Usar en background jobs, con timeout
-
-### Base de Datos
-
-- ✅ **Índices**: En columnas frecuentemente consultadas
-- ✅ **Migraciones**: Versionadas y reversibles
-- ✅ **Constraints**: NOT NULL, UNIQUE, FOREIGN KEY
-- ✅ **Backups**: Automated backups en producción
-
-## 6. Variables de Entorno
-
-### .env.example (Frontend)
-
-```
-VITE_API_URL=http://localhost:5000/api
-VITE_APP_NAME=MyApp
-```
-
-### .env.example (Backend)
-
-```
-ASPNETCORE_ENVIRONMENT=Development
-ASPNETCORE_URLS=https://localhost:5001;http://localhost:5000
-ConnectionStrings__DefaultConnection=Host=localhost;Database=myapp;Username=postgres;Password=password
-Jwt__Secret=your-secret-key-here
-Jwt__ExpiryDays=7
-```
-
-## 7. Scripts y Comandos Útiles
-
-### Frontend (package.json)
-
-```json
-{
-  "scripts": {
-    "dev": "vite",
-    "build": "tsc && vite build",
-    "preview": "vite preview",
-    "lint": "eslint src --ext .ts,.tsx",
-    "format": "prettier --write src",
-    "test": "vitest"
-  }
-}
-```
-
-### Backend (.NET CLI)
-
 ```bash
-# Crear migraciones
-dotnet ef migrations add MigrationName -p src/MyApp.Data
-
-# Aplicar migraciones
-dotnet ef database update -p src/MyApp.Data
-
-# Ejecutar proyecto
-dotnet run --project src/MyApp.API
-
-# Tests
+dotnet build tfgapp.sln
+dotnet run --project Backend/src/Tfg.Api          # http://localhost:5058
 dotnet test
+
+# Migraciones: el proyecto de migraciones y el de arranque son distintos
+dotnet ef migrations add <Nombre> \
+  -p Backend/src/Tfg.Infrastructure -s Backend/src/Tfg.Api
+dotnet ef database update \
+  -p Backend/src/Tfg.Infrastructure -s Backend/src/Tfg.Api
 ```
 
-## 8. Deployment
+---
 
-### Docker (Opcional)
+## 6. Despliegue
 
-```dockerfile
-# Frontend
-FROM node:18-alpine as frontend-build
-WORKDIR /app
-COPY frontend .
-RUN npm install && npm run build
+El resultado de `npm run build` (directorio `tfgweb/dist/`) se copia al directorio `wwwroot` de
+`Tfg.Api`, de modo que ASP.NET Core sirve tanto los recursos estáticos de la SPA como la API. Se
+obtiene así un artefacto único desplegable, sin necesidad de un runtime de Node.js en producción.
 
-# Backend
-FROM mcr.microsoft.com/dotnet/sdk:7.0 as backend-build
-WORKDIR /app
-COPY backend .
-RUN dotnet publish -c Release
+Al tratarse de una SPA con enrutado en cliente, el servidor debe reescribir las rutas no
+correspondientes a la API hacia `index.html` (`app.MapFallbackToFile("index.html")`); en caso
+contrario, recargar la página en una ruta como `/planos/3` devolvería un 404.
 
-# Production
-FROM mcr.microsoft.com/dotnet/aspnet:7.0
-COPY --from=backend-build /app/publish .
-COPY --from=frontend-build /app/dist ./wwwroot
-```
+---
 
-## 9. Flujo de Desarrollo Típico
+## 7. Convenciones transversales
 
-1. **Frontend**: `npm run dev` - React en hot reload
-2. **Backend**: `dotnet run` - API corriendo en localhost:5000
-3. **Database**: PostgreSQL ejecutándose localmente
-4. **Testing**: `npm test` (frontend) y `dotnet test` (backend)
-5. **Build**: `npm run build` (frontend) y `dotnet publish` (backend)
-
-## 10. Seguridad
-
-- 🔒 **HTTPS**: Obligatorio en producción
-- 🔒 **CORS**: Especificar origen permitido
-- 🔒 **CSRF**: Token CSRF en formularios
-- 🔒 **SQL Injection**: Usar EF Core + parameterized queries
-- 🔒 **XSS**: Sanitizar inputs en React, validar en backend
-- 🔒 **Autenticación**: JWT con expiración corta
-- 🔒 **Secrets**: Usar Azure Key Vault o similar en producción
-- 🔒 **Validación**: Siempre validar en servidor
-
-## Recursos Adicionales
-
-- [Gridstack.js Documentation](https://gridstackjs.com/)
-- [AngleSharp Documentation](https://anglesharp.github.io/)
-- [React Best Practices](https://react.dev)
-- [C# / .NET Documentation](https://learn.microsoft.com/dotnet)
-- [PostgreSQL Best Practices](https://www.postgresql.org/docs/)
+- **Errores de la API**: formato `ProblemDetails` (RFC 7807). Los códigos definidos en las reglas de
+  negocio (`ERROR_EMAIL_ALREADY_EXISTS`, `ERROR_EMAIL_INVALID`) viajan en el cuerpo de la respuesta
+  para que el frontend pueda mostrar el mensaje correspondiente sin interpretar cadenas de texto.
+- **Validación**: la validación en cliente mediante Zod mejora la experiencia de usuario, pero la
+  autoritativa es siempre la del servidor. Ambas implementan las mismas reglas `RN-NN`.
+- **Autenticación**: token de acceso de vida corta en memoria y token de refresco revocable; el
+  envoltorio `lib/api-client.ts` intercepta las respuestas 401 y reintenta la petición tras
+  renovar el token.
+- **Nomenclatura**: `PascalCase` en C#, `camelCase` en TypeScript, `snake_case` en PostgreSQL. La
+  serialización JSON entre backend y frontend emplea `camelCase`, que es el comportamiento por
+  defecto de ASP.NET Core.
