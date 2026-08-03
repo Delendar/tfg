@@ -42,7 +42,7 @@ Datos a guardar sobre el usuario:
 | `user_id`           | SERIAL        | Primary Key   |                   |
 | `email`             | varchar(200)  |               | UNIQUE, NOT NULL  |
 | `username`          | varchar(50)   |               | UNIQUE, NOT NULL  |
-| `password`          | varchar(200)  |               | NOT NULL          |
+| `encoded_pass_hash` | varchar(200)  |               | NOT NULL          |
 | `is_verified`       | bool          |               | NOT NULL          |
 
 Cabe mencionar que las contraseñas se guardarán encriptadas y las comprobaciones para iniciar sesión se realizarán directamente contra el hash encriptado.
@@ -50,7 +50,7 @@ Cabe mencionar que las contraseñas se guardarán encriptadas y las comprobacion
 Se especifican las funciones CRUD que se deben de implementar para el correcto funcionamiento del sistema.
 
 Función 1 - Crear un usuario.
-Datos entrantes: `username` & `email` & `password`.
+Datos entrantes: `username` & `email` & `encoded_pass_hash`.
 Datos salientes: void.
 Función 2 - Recuperar `user_id`.
 Datos proporcionaods: `email` | `username`
@@ -59,7 +59,7 @@ Función 3 - Recuperar datos de usuario.
 Datos proporcionados: `user_id` | `email` | `username`.
 Datos salientes: `username` & `email`.
 Función 4 - Actualizar contraseña.
-Datos proporcionados: `password`.
+Datos proporcionados: `encoded_pass_hash`.
 Datos salientes: void.
 
 ## Planos de distribución
