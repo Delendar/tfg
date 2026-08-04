@@ -10,7 +10,7 @@ comparación.
 
 ## Estructura general
 
-```
+``` text
 tfg/
 ├── Backend/                  # API C# / .NET (Clean Architecture)
 │   ├── src/
@@ -33,17 +33,18 @@ criterio de organización es la funcionalidad, no el tipo de fichero: todo lo re
 —componentes, llamadas a la API, esquemas de validación, estado— reside junto, en lugar de repartido
 entre carpetas `components/`, `services/` y `hooks/` globales.
 
-```
+``` text
 tfgweb/
 ├── public/
 │   ├── favicon.svg
 │   └── icons.svg
 │
 ├── src/
-│   ├── main.tsx                    # Punto de entrada
+│   ├── main.tsx                    # Punto de entrada: monta React en el DOM
 │   ├── index.css                   # Directiva de Tailwind y tokens de diseño
 │   │
 │   ├── app/                        # Composición de la aplicación
+│   │   ├── App.tsx                 # Componente raíz: proveedores + enrutador
 │   │   ├── router.tsx              # Definición de rutas y carga diferida
 │   │   ├── providers.tsx           # QueryClientProvider y proveedores globales
 │   │   └── layouts/                # AppLayout, AuthLayout
@@ -57,7 +58,7 @@ tfgweb/
 │   │   │   ├── store.ts            # useAuthStore (Zustand + persist)
 │   │   │   └── types.ts
 │   │   │
-│   │   ├── planos/
+│   │   ├── layouts/
 │   │   │   ├── api/
 │   │   │   ├── components/
 │   │   │   │   ├── editor/         # Integración con Gridstack
@@ -67,9 +68,9 @@ tfgweb/
 │   │   │   ├── store.ts            # useEditorStore (plano en edición, herramienta activa)
 │   │   │   └── types.ts
 │   │   │
-│   │   ├── listas/                 # Listas de la compra
-│   │   ├── puntos-venta/           # Google Maps, suscripciones, comparativa de precios
-│   │   └── recomendaciones/        # Productos recomendados y sugerencia de recetas
+│   │   ├── shoppingLists/                 # Listas de la compra
+│   │   ├── pointsOfSale/           # Google Maps, suscripciones, comparativa de precios
+│   │   └── recommendations/        # Productos recomendados y sugerencia de recetas
 │   │
 │   ├── components/
 │   │   ├── ui/                     # Componentes de shadcn/ui (código propio del repositorio)
@@ -96,6 +97,35 @@ tfgweb/
 ├── vite.config.ts
 └── package.json
 ```
+
+### Punto de entrada y componente raíz
+
+La responsabilidad de arranque se reparte entre dos ficheros, en lugar de concentrarse en uno:
+
+- `main.tsx` **monta React en el DOM**: `createRoot`, `StrictMode` y la importación de los estilos
+  globales. Es el fichero que referencia `index.html` y el único con efectos secundarios sobre
+  `document`.
+- `app/App.tsx` **compone la aplicación**: envuelve el enrutador con los proveedores globales.
+
+La separación no es meramente estética. Al exportarse `App` como un componente ordinario, las
+pruebas de integración pueden renderizar la aplicación completa con `render(<App />)`; si la
+composición residiera dentro de `main.tsx`, no habría nada importable, pues ese fichero monta sobre
+el DOM al ser evaluado.
+
+```tsx
+// src/app/App.tsx
+export function App() {
+  return (
+    <AppProviders>
+      <RouterProvider router={router} />
+    </AppProviders>
+  )
+}
+```
+
+`AppProviders` contendrá menos elementos de lo habitual porque **Zustand no requiere proveedor**:
+los stores se importan directamente allí donde se consumen. Se prevé que agrupe únicamente
+`QueryClientProvider`, un `ErrorBoundary` y el `Toaster` de shadcn/ui.
 
 ### Reglas de organización
 
@@ -170,7 +200,7 @@ Clean Architecture en cuatro proyectos. La regla de dependencias es
 `Api → Application → Domain`, con `Infrastructure → Application`; `Api` referencia a
 `Infrastructure` únicamente para registrar servicios en el arranque.
 
-```
+``` text
 Backend/
 ├── src/
 │   ├── Tfg.Domain/                 # Sin dependencias de otros proyectos ni de EF Core
@@ -242,7 +272,7 @@ Backend/
 
 ### Correspondencia con la especificación
 
-```
+```text
 CU-01 Registrar usuario     →  Application/Users/RegisterUser/
 RN-10.1/10.2/10.3           →  Domain/Users/UserRules.cs + RegisterUserValidator
 Validación del plano        →  Domain/Layouts/Layout.cs  (diseño-tfg.md#planos-validacion)
@@ -269,7 +299,7 @@ arquitectura de datos.
 
 ### Frontend (`tfgweb/.env.local`)
 
-```
+```text
 VITE_API_URL=http://localhost:5058/api
 VITE_GOOGLE_MAPS_API_KEY=
 ```
@@ -283,7 +313,7 @@ Maps ha de restringirse por dominio desde la consola de Google Cloud.
 En desarrollo se emplea el gestor de secretos de .NET (`dotnet user-secrets`) en lugar de
 `appsettings.Development.json`, para no versionar credenciales:
 
-```
+```text
 ConnectionStrings__DefaultConnection=Host=localhost;Database=tfg;Username=postgres;Password=...
 Jwt__Secret=
 Jwt__AccessTokenMinutes=15
