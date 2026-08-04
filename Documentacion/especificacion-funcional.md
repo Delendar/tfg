@@ -193,6 +193,25 @@ Posibles incrementos: Elaborar un sistema de blacklist de tokens con Redis en el
 
 - Todos los datos relacionados con el usuario quedan eliminados del almacenamiento persistente del sistema.
 
+### CU-06 Visualizar datos del usuario
+
+**ID**: CU-06
+**Nombre**: Visualizar datos del usuario
+**Actor principal**: Cliente (usuario autenticado)
+**Descripción**: El usuario navega a una pantalla del sistema para ver sus datos de perfil asignados a su cuenta de usuario.
+
+**Pre-condiciones**:
+
+1.
+
+**Flujo principal**:
+
+1.
+
+**Flujos alternativos**:
+
+**Post-condiciones**:
+
 ## Planos
 
 ### Creación de un plano
