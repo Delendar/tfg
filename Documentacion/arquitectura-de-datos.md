@@ -42,7 +42,7 @@ Datos a guardar sobre el usuario:
 | `user_id`           | SERIAL        | Primary Key   |                   |
 | `email`             | varchar(200)  |               | UNIQUE, NOT NULL  |
 | `username`          | varchar(50)   |               | UNIQUE, NOT NULL  |
-| `encoded_pass_hash` | varchar(200)  |               | NOT NULL          |
+| `password_hash`     | varchar(255)  |               | NOT NULL          |
 | `is_verified`       | bool          |               | NOT NULL          |
 
 Cabe mencionar que las contraseñas se guardarán encriptadas y las comprobaciones para iniciar sesión se realizarán directamente contra el hash encriptado.
