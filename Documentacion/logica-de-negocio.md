@@ -97,13 +97,16 @@ Para que el sistema devuelva como `VALIDO`, se han de comprobar que se cumplan t
 **Condiciones de validación**:
 
 1. El correo proporcionado debe de poder recuperarse de la base de datos (existe).
-2. La contraseña proporcionada y encriptada debe de tener el mismo valor que la contraseña encriptada recuperada de base de datos relacionada al correo recuperado de la base de datos.
+2. La contraseña proporcionada y encriptada debe de tener el mismo valor que la contraseña encriptada recuperada de base de datos relacionada al correo recuperado de la base de datos. Siguiendo la regla [RN-SEG-01](#rn-seg-01-hashing-de-contraseñas)
 
 **Acciones del sistema (salidas)**:
 
-
+- Si la condición 1. no se cumple el sistema devuelve el error `ERROR_LOGIN_FAILED`
+- Si la condición 2. no se cumple el sistema devuelve el error `ERROR_LOGIN_FAILED`
 
 **Trazabilidad**:
+
+- CU-02 Inicio de sesión
 
 ## RN-SEG
 
@@ -159,6 +162,8 @@ $argon2id$v=19$m=19456,t=2,p=1$Q2FiZWNhU2FsdDEyMw$7g3kR/S2v...
   - CU-01 Registro de usuario.
   - CU-02 Inicio de sesión.
   - CU-04 Cambio de contraseña.
+- Reglas de Negocio que la invocan:
+  - RN-20.2 Coincidencia de credenciales
 - Estándares de referencia: OWASP Password Storage Cheat Sheet, [argon2-cffi parameters](https://argon2-cffi.readthedocs.io/en/stable/parameters.html)
 
 ## Plantilla
