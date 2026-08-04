@@ -25,10 +25,10 @@
 
 ## Datos de usuario
 
-### Creación de usuario
+### CU-01 Registro de usuario
 
 **ID**: CU-01
-**Nombre**: Registrar un nuevo usuario
+**Nombre**: Registro de usuario
 **Actor** principal: Cliente (Usuario no autenticado)
 **Descripción**: El cliente no autenticado se registra para tener una cuenta propia en el sistema y poder acceder a las funcionalidades.
 
@@ -41,7 +41,7 @@
 
 1. El cliente navega a la pantalla de "Registrarse".
 2. El cliente visualiza los campos de texto obligatorios etiquetados como "Nombre de usuario (\*)", "Correo electrónico (\*)" y "Contraseña (\*)". El \* indica que son obligatorios.
-3. El cliente introduce en los campos de texto su nombre de usuario, correo electrónico y contraseña. (Invoca reglas de negocio [RN-10](/Documentacion/logica-de-negocio.md#rn-10-validaciones-de-datos-de-usuario))
+3. El cliente introduce en los campos de texto su nombre de usuario, correo electrónico y contraseña. (Invoca reglas de negocio [RN-10](/Documentacion/logica-de-negocio.md#rn-10-validaciones-de-datos-de-usuario) y [RN-SEG-01](/Documentacion/logica-de-negocio.md#rn-seg-01-hashing-de-contraseñas))
 4. El cliente acciona el botón de "Crear cuenta".
 5. El sistema valida los campos de nombre de usuario y correo electrónico.
 6. El sistema guarda el nuevo registro de usuario.
@@ -61,7 +61,7 @@
 2. La contraseña del nuevo usuario queda guardada encriptada en la base de datos.
 3. El usuario pasa a tener una sesión inciada mediante un token JWT para comunicarse con el sistema.
 
-### Inicio de sesión
+### CU-02 Inicio de sesión
 
 **ID**: CU-02
 **Nombre**: Iniciar sesión
@@ -78,177 +78,120 @@
 2. El usuario visualiza los campos de texto de "Correo electrónico" y "Contraseña".
 3. El usuario rellena ambos campos obligatorios.
 4. El usuario acciona el botón "Iniciar sesión".
-5. El sistema valida el campo de "Correo electrónico". (reglas de negocio [RN-10.3](/Documentacion/logica-de-negocio.md#rn-10-validaciones-de-datos-de-usuario))
-6. El sistema contrasta el usua
+5. El sistema, en cliente, valida el campo de "Correo electrónico". (reglas de negocio [RN-10.3](/Documentacion/logica-de-negocio.md#rn-10-validaciones-de-datos-de-usuario))
+6. El sistema realiza una petición de login.
+7. El sistema valida la coincidencia de credenciales de correo electrónico y contraseña invocando la regla [RN-20.2](/Documentacion/logica-de-negocio.md#202-coincidencia-de-credenciales)
+8. El sistema responde y guarda la autenticación del usuario.
+9. El sistema navega al usuario a la página principal.
 
 **Flujos alternativos**:
 
+5a. La validación de sintaxis del correo electrónico falla.
+6a. El sistema muestra un error "El correo no es válido. Por favor introduzca un correo electrónico válido."
+
+7b. La validación de coincidencia de credenciales falla.
+8b. El sistema muestra el error "Las credenciales no son correctas. No existe usuario registrado con ese correo electrónico o la contraseña es incorrecta"
+
 **Post-condiciones**:
 
-Pre-condiciones:
+- El usuario está autenticado.
 
-1. El usuario no tiene la sesión iniciada. No existe un token JWT activo proporcionado por el sistema que le identifique en el mismo.
-2. El usuario ha de proporcionar mediante un formulario unos datos necesarios para iniciar sesión: correo electrónico y contraseña.
-3. Los datos proporcionados por el usuario para iniciar sesión (correo electrónico y contraseña) deben de haber sido registrados previamente para un usuario en la base de datos del sistema.
+### CU-03 Cierre de sesión
 
-Flujo:
+**ID**: CU-03
+**Nombre**: Cierre de sesión
+**Actor principal**: Cliente (usuario autenticado)
+**Descripción**: La desactivación de la renovación del JWT del usuario con objetivo de alcanzar su caducidad.
 
-1. El usuario accede a la pantalla del formulario para iniciar sesión.
-2. Introduce los datos de correo electrónico y contraseña.
-3. Se valida sintácticamente el correo electrónico. El correo electrónico es válido.
-4. Se envian correo electrónico y contraseña al sistema. Se encuentra ese usuario registrado con el mismo correo electrónico y contraseña.
-5. El sistema provee con un token JWT para identificar al usuario y mantener la sesión iniciada.
+**Pre-condiciones**:
 
-Alternativa 1. Error. Correo no válido:
+1. El usuario está autenticado, cuenta con un token JWT activo, en uso y su respectivo token de refresco está activo.
 
-1. ...
-2. ...
-3. Se valida sintácticamente el correo electrónico. El correo electrónico no es válido.
-4. Se informa al usuario de que el texto que contiene el correo electrónico no está bien formado.
+**Flujo principal**:
 
-Alternativa 2. Error. No se han encontrado registros en el sistema con ese correo electrónico:
+1. El usuario visualiza el botón de "Cerrar sesión".
+2. El usuario pulsa el botón de "Cerrar sesión".
+3. El sistema revoca el token JWT del usuario en el cliente.
+4. El sistema navega el cliente a la pantalla de inicio de sesión.
 
-1. ...
-2. ...
-3. ...
-4. Se envian correo electrónico y contraseña al sistema. No se encuentra un registro con ese correo electrónico.
-5. Se informa al usuario de que alguno o ambos de los campos aportados no son correctos.
+**Post-condiciones**:
 
-Alternativa 3. Error. La contraseña no es correcta:
+1. El token JWT de refresco del usuario se invalida y a las peticiones del cliente se les revoca el token JWT de la cabecera.
 
-1. ...
-2. ...
-3. ...
-4. Se envian correo electrónico y contraseña al sistema. Se encuentra un registro con el correo pero la contraseña no es igual.
-5. Se informa al usuario de que alguno o ambos de los campos aportados no son correctos.
+Posibles incrementos: Elaborar un sistema de blacklist de tokens con Redis en el backend para inhabilitar tokens con los que se haya cerrado sesión hasta la expiración del token.
 
-Post-condiciones:
+### CU-04 Cambio de contraseña
 
-1. Desde el sistema se crea y proporciona al usuario un token JWT con el que podrá efectuar peticiones con una sesión iniciada.
+**ID**: CU-04
+**Nombre**: Cambio de contraseña.
+**Actor principal**: Cliente (Usuario autenticado)
+**Descripción**: El usuario cambia su contraseña actual por una nueva.
 
-### Cierre de sesión
+**Pre-condiciones**:
 
-Pre-condiciones:
+1. El usuario está autenticado.
 
-1. El usuario tiene una sesión iniciada. El usuario posee un token JWT en la actualidad que lo autentica.
+**Flujo principal**:
 
-Flujo:
+1. El usuario navega hasta la página de ver los datos de su perfil.
+2. El usuario visualiza el botón de "Cambiar contraseña".
+3. El usuario acciona el botón de "Cambiar contraseña".
+4. El sistema muestra un formulario con dos campos de texto "Contraseña actual" y "Contraseña nueva".
+5. El usuario rellena ambos campos de texto.
+6. El usuario acciona el botón de "Guardar nueva contraseña".
+7. El sistema envía una petición de cambio de contraseña.
+8. El sistema valida las contraseñas.
+9. El sistema ejecuta el cambio de contraseña.
+10. El sistema navega al usuario hasta la página de ver los datos de su perfil.
+11. El sistema muestra un mensaje de "Contraseña modificada correctamente".
 
-1. El usuario activa la función de cerrar sesión.
-2. Se revoca el token de refresco, quedando la sesión limitada ala vigencia restante del token de acceso.
+**Flujos alternativos**:
 
-Post-condiciones:
+8a. El sistema no valida con éxito el cambio de contraseña. La "Contraseña actual" proveeida no es igual a la guardada en el sistema.
+9a. El sistema devuelve al usuario el fallo en la validación.
+10a. El sistema muestra al usuario el error en el cambio de la contraseña con el mensaje "La contraseña actual no es correcta".
 
-1. El token JWT de autenticación del usuario se invalida.
+**Post-condiciones**:
 
-### Modificación de datos del usuario (datos del perfil)
+1. El sistema actualiza la contraseña del usuario en el almacenamiento persistente con la nueva contraseña.
 
-### Cambio de correo electrónico
+### CU-05 Borrado de cuenta
 
-Pre-condiciones:
+**ID**: CU-05
+**Nombre**: Borrado de cuenta
+**Actor principal**: Cliente (usuario autenticado)
+**Descripción**: El usuario autenticado elimina su cuenta de la base de datos mediante una acción irreversible.
 
-1. El usuario tiene una sesión activa. El usuario posee un token JWT válido y vivo con el que autenticarse.
+**Pre-condiciones**:
 
-Flujo:
+1. El usuario está autenticado con una sesión activa.
 
-1. El usuario accede a sus datos del perfil.
-2. El usuario accede al formulario para modificar sus correo electrónico.
-3. El usuario proporciona el nuevo correo electrónico deseado y su contraseña actual para validar el cambio.
-4. El correo electrónico se valida correctamente como correo válido.
-5. Los datos de correo electrónico y contraseña se envían al sistema. La contraseña es correcta.
-6. Se actualiza el correo electrónico del registro de la base de datos con el nuevo correo proporcionado por el usuario.
+**Flujo principal**:
 
-Alternativa 1. Error. El nuevo correo electrónico no se valida correctamente:
+1. El usuario navega a hasta la página de ver los datos de su perfil.
+2. El usuario acciona el botón de "Eliminar mi cuenta".
+3. El sistema muestra alusuario un mensaje con la información y elecciones: "Está seguro que desea empezar el proceso de borrado de la cuenta? Esto es una acción irreversible y se perderán todos los datos de su perfil y cuenta. En caso de querer usar otra vez la aplicación deberá crearse una cuenta nueva." así como dos opciones "Si, seguir con el proceso." y "NO.". La segunda opción "NO" será el botón predeterminado para la navegación por teclado.
+4. El cliente acciona el botón "Si, seguir con el proceso.".
+5. El sistema muestra al usuario un mensaje con la información y elecciones: "Por favor, confirme nuevamente que desea borrar su cuenta. Esta es una acción irreversible y se perderán todos los datos de su perfil y cuenta." así como dos opciones: "Sí, deseo borrar mi cuenta." y "NO, no borres mi cuenta."
+6. El cliente acciona el botón "Sí, deseo borrar mi cuenta.".
+7. El sistema realiza una petición para el borrado de la cuenta del usuario.
+8. El sistema cierra la sesión del usuario.
+9. El sistema muestra un mensaje al usuario "Cuenta borrada con éxito."
 
-1. ...
-2. ...
-3. ...
-4. El nuevo correo electrónico se intenta validar y falla.
-5. Se informa al usuario de que el correo electrónico no es válido.
+**Flujos alternativos**:
 
-Alternativa 2. Error. El nuevo correo electrónico ya está en uso:
+4a. El cliente acciona el botón "NO".
+5a. El sistema aborta el proceso de borrado de cuenta sin modificaciones.
+6a. El sistema navega al usuario a la página de ver los datos de su perfil.
 
-1. ...
-2. ...
-3. ...
-4. ...
-5. El nuevo correo electrónico se contrasta con la base de datos y se encuentra un registro existente.
-6. Se informa al usuario que el correo electrónico ya está en uso y por ende no es válido.
+6b. El cliente acciona el botón "NO, no borres mi cuenta.".
+7b. El sistema aborta el proceso de borrado sin modificaciones.
+8b. El sistema muestra al usuario un modal con un mensaje "Proceso de borrado de cuenta abortado."
+9b. El sistema navega al usuario a la página de ver los datos de su perfil.
 
-Alternativa 3. Error. La contraseña proporcionada no coincide:
+**Post-condiciones**:
 
-1. ...
-2. ...
-3. ...
-4. ...
-5. La contraseña para verificar la identidad del usuario no coincide con la actual en el registro del sistema. La validación falla.
-6. Se informa al usuario de que la contraseña no es correcta.
-
-Post-condiciones:
-
-1. El sistema actualiza el registro del usuario en la base de datos del sistema para identificar al usuario con el nuevo correo proporcionado.
-
-### Cambio de contraseña
-
-Pre-condiciones:
-
-1. El usuario tiene una sesión activa. El usuario posee un token JWT válido y vivo con el que autenticarse.
-
-Flujo:
-
-1. El usuario accede a sus datos del perfil.
-2. El usuario accede al formulario para modificar sus correo electrónico.
-3. El usuario proporciona la nueva contraseña deseada y su contraseña actual para validar el cambio.
-4. Ambas contraseñas se envían al sistema. La contraseña actual coincide con la contraseña registrada en la base de datos.
-5. Se actualiza el campo de contraseña del usuario asociado al correo electrónico con la nueva contraseña deseada y proporcionada por el usuario.
-
-Alternativa 1. Error. La contraseña actual proporcionada no es correcta:
-
-1. ...
-2. ...
-3. ...
-4. Ambas contraseñas se envían al sistema. La contraseña actual proporcionada no coincide con la contraseña registrada en la base de datos.
-5. Se informa al usuario de que la contraseña proporcionada no es correcta.
-
-Post-condiciones:
-
-1. Se encripta la nueva contraseña y se actualiza el registro en la base de datos a este nuevo valor encriptado.
-
-### Eliminación del usuario
-
-Pre-condiciones:
-
-1. El usuario tiene una sesión activa. El usuario posee un tokne JWT válido y vivo con el que autenticarse.
-
-Flujo:
-
-1. El usuario accede a sus datos del perfil.
-2. El usuario interactúa con el acceso de [Borrado de cuenta].
-3. Se muestra al usuario un aviso mediante el cual se explicitará que el borrado de cuenta es permanente y no se podrá recuperar. Se eliminarán todos los datos asociados a él.
-4. Se mostrará una interfaz de elección para que el usuario eliga si quiere seguir con el proceso de borrado de cuenta. La selección predeteminada destacada será [NO, NO QUIERO BORRAR MI CUENTA] para evitar decisiones equivocadas.
-5. Se mostrará una segunda interfaz para verificar que el usuario quierre borrar todos sus datos. Se recordará que es una acción permanente e irreversible. La selección predeteminada destacada será [NO, NO QUIERO BORRAR MI CUENTA] para evitar decisiones equivocadas.
-
-Alternativa 1. Cancelación del proceso:
-
-1. ...
-2. ...
-3. ...
-4. Se mostrará una interfaz de elección para que el usuario eliga si quiere seguir con el proceso de borrado de cuenta. La selección predeteminada destacada será [NO, NO QUIERO BORRAR MI CUENTA] para evitar decisiones equivocadas.
-5. El usuario decide que no desea borrar la cuenta, el proceso se cancela.
-
-Alternativa 2. Cancelación del proceso:
-
-1. ...
-2. ...
-3. ...
-4. ...
-5. Se mostrará una segunda interfaz para verificar que el usuario quiere borrar todos sus datos. Se recordará que es una acción permanente e irreversible. La selección predeterminada destacada será [NO, NO QUIERO BORRAR MI CUENTA] para evitar decisiones equivocadas.
-6. El usuario decide que no desea borrar la cuenta en la segunda verificación, el proceso se cancela.
-
-Post-condiciones:
-
-1. El sistema se actualiza borrando toda la información asociada a ese correo electrónico identificador que se pueda encontrar en las bases de datos del sistema.
-2. El sistema invalida el token JWT de autenticación mediante le cual se efectuó la eliminación de la cuenta.
+- Todos los datos relacionados con el usuario quedan eliminados del almacenamiento persistente del sistema.
 
 ## Planos
 
@@ -323,3 +266,50 @@ Pre-condiciones: se ha iniciado sesión + se ha accedido a [Tu Biblioteca]
 
 Flujo directo:
 Se accederá a la interfaz de edición de un plano en la cual el plano base será un plano vacío.
+
+## No implementar
+
+[DEPRECATED] Cambio de correo electrónico
+
+Pre-condiciones:
+
+1. El usuario tiene una sesión activa. El usuario posee un token JWT válido y vivo con el que autenticarse.
+
+Flujo:
+
+1. El usuario accede a sus datos del perfil.
+2. El usuario accede al formulario para modificar sus correo electrónico.
+3. El usuario proporciona el nuevo correo electrónico deseado y su contraseña actual para validar el cambio.
+4. El correo electrónico se valida correctamente como correo válido.
+5. Los datos de correo electrónico y contraseña se envían al sistema. La contraseña es correcta.
+6. Se actualiza el correo electrónico del registro de la base de datos con el nuevo correo proporcionado por el usuario.
+
+Alternativa 1. Error. El nuevo correo electrónico no se valida correctamente:
+
+1. ...
+2. ...
+3. ...
+4. El nuevo correo electrónico se intenta validar y falla.
+5. Se informa al usuario de que el correo electrónico no es válido.
+
+Alternativa 2. Error. El nuevo correo electrónico ya está en uso:
+
+1. ...
+2. ...
+3. ...
+4. ...
+5. El nuevo correo electrónico se contrasta con la base de datos y se encuentra un registro existente.
+6. Se informa al usuario que el correo electrónico ya está en uso y por ende no es válido.
+
+Alternativa 3. Error. La contraseña proporcionada no coincide:
+
+1. ...
+2. ...
+3. ...
+4. ...
+5. La contraseña para verificar la identidad del usuario no coincide con la actual en el registro del sistema. La validación falla.
+6. Se informa al usuario de que la contraseña no es correcta.
+
+Post-condiciones:
+
+1. El sistema actualiza el registro del usuario en la base de datos del sistema para identificar al usuario con el nuevo correo proporcionado.
