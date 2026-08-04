@@ -99,8 +99,15 @@ Vite.
 
 ### Router
 
-React Router, empleado en modo declarativo (biblioteca de enrutado), no en modo framework, en
-coherencia con la decisión de arquitectura SPA.
+React Router empleado **como biblioteca, no como framework**, en coherencia con la decisión de
+arquitectura SPA: se descarta su modo framework, que introduce su propio proceso de construcción y
+renderizado en servidor.
+
+De los dos modos disponibles como biblioteca se adopta el **modo data** (`createBrowserRouter`
+junto a `RouterProvider`), frente al modo declarativo (`<BrowserRouter>` con `<Routes>`), por
+permitir definir un `errorElement` por ruta y por su mejor integración con los layouts anidados y la
+carga diferida de componentes. Los *loaders* y *actions* que ofrece este modo no se emplean, dado
+que la obtención de datos corresponde a TanStack Query.
 
 ### Gestión de peticiones
 
@@ -289,6 +296,10 @@ Alternativas descartadas:
 - **Relajar el requisito** (expiración por tiempo únicamente): sin coste de implementación, pero
   obliga a reescribir las post-condiciones de los casos de uso afectados y degrada la seguridad
   ante el robo de un token.
+
+#### Gestión de JWT en backend
+
+Se hará uso de la librería `Microsoft.AspNetCore.Authentication.JwtBearer` para la gestión y autenticación por medio de JWT y la librería `System.IdentityModel.Tokens.Jwt` para el refresco de tokens.
 
 ### Persistencia
 
