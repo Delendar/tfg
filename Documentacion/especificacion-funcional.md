@@ -130,20 +130,20 @@ Posibles incrementos: Elaborar un sistema de blacklist de tokens con Redis en el
 **Pre-condiciones**:
 
 1. El usuario está autenticado.
+2. El cliente se encuentra ejecutando el [CU-06 Visualizar datos del usuario]
 
 **Flujo principal**:
 
-1. El usuario navega hasta la página de ver los datos de su perfil.
-2. El usuario visualiza el botón de "Cambiar contraseña".
-3. El usuario acciona el botón de "Cambiar contraseña".
-4. El sistema muestra un formulario con dos campos de texto "Contraseña actual" y "Contraseña nueva".
-5. El usuario rellena ambos campos de texto.
-6. El usuario acciona el botón de "Guardar nueva contraseña".
-7. El sistema envía una petición de cambio de contraseña.
-8. El sistema valida las contraseñas.
-9. El sistema ejecuta el cambio de contraseña.
-10. El sistema navega al usuario hasta la página de ver los datos de su perfil.
-11. El sistema muestra un mensaje de "Contraseña modificada correctamente".
+1. El usuario visualiza el botón de "Cambiar contraseña".
+2. El usuario acciona el botón de "Cambiar contraseña".
+3. El sistema muestra un formulario con dos campos de texto "Contraseña actual" y "Contraseña nueva".
+4. El usuario rellena ambos campos de texto.
+5. El usuario acciona el botón de "Guardar nueva contraseña".
+6. El sistema envía una petición de cambio de contraseña.
+7. El sistema valida las contraseñas.
+8. El sistema ejecuta el cambio de contraseña.
+9. El sistema navega al usuario hasta la página de ver los datos de su perfil.
+10. El sistema muestra un mensaje de "Contraseña modificada correctamente".
 
 **Flujos alternativos**:
 
@@ -202,15 +202,23 @@ Posibles incrementos: Elaborar un sistema de blacklist de tokens con Redis en el
 
 **Pre-condiciones**:
 
-1.
+1. El usuario está autenticado.
 
 **Flujo principal**:
 
-1.
+1. El usuario selecciona la opción "Mi Perfil" en el menú de navegación.
+2. El sistema recupera los datos del usuario.
+3. El sistema muestra la pantalla de Perfil con los datos del usuario:
+   1. Nombre de usuario
+   2. Correo electrónico
 
 **Flujos alternativos**:
 
+2a. Si la sesión del usuario ha caducado mientras intentaba entrar, el sistema lo redirige al Login con el mensaje "Sesión expirada".
+
 **Post-condiciones**:
+
+1. La información sobre el usuario se presenta al usuario.
 
 ## Planos
 
