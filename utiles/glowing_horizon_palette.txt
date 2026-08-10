@@ -1,0 +1,4 @@
+Main color pastel Orange:#FFB343
+Complementary 1:#42EAFF
+Complementary 2:#4272FF
+Complementary 3:#FF7E42
