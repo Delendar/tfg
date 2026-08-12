@@ -25,3 +25,12 @@ dist/
 # Variables de entorno locales (secretos)
 .env.local
 .env.*.local
+utiles/password-hasher/LICENSE
+utiles/password-hasher/password-hasher.sln
+utiles/password-hasher/PasswordHasher.cs
+utiles/password-hasher/PerformanceMonitor.cs
+utiles/password-hasher/README.md
+utiles/password-hasher/password-hasher/password-hasher.csproj
+utiles/password-hasher/password-hasher/PasswordHasher.cs
+utiles/password-hasher/password-hasher/PerformanceMonitor.cs
+utiles/password-hasher/password-hasher/Program.cs
