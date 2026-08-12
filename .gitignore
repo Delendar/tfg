@@ -12,3 +12,16 @@ settings.json
 /Documentacion/memoria/mkaux/
 Documentacion/memoria.synctex.gz
 *.code-workspace
+
+# Artefactos de compilación de .NET
+[Bb]in/
+[Oo]bj/
+*.user
+
+# Node
+node_modules/
+dist/
+
+# Variables de entorno locales (secretos)
+.env.local
+.env.*.local

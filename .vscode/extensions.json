@@ -1,0 +1,12 @@
+{
+  "recommendations": [
+    "ms-dotnettools.csdevkit",
+    "ms-dotnettools.csharp",
+    "ms-ossdata.vscode-pgsql",
+    "oxc.oxc-vscode",
+    "bradlc.vscode-tailwindcss",
+    "dbaeumer.vscode-eslint",
+    "james-yu.latex-workshop"
+  ],
+  "unwantedRecommendations": []
+}

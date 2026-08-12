@@ -1,0 +1,43 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "API (.NET)",
+      "type": "coreclr",
+      "request": "launch",
+      "preLaunchTask": "build",
+      "program": "${workspaceFolder}/Backend/src/Tfg.Api/bin/Debug/net9.0/Tfg.Api.dll",
+      "args": [],
+      "cwd": "${workspaceFolder}/Backend/src/Tfg.Api",
+      "stopAtEntry": false,
+      "env": {
+        "ASPNETCORE_ENVIRONMENT": "Development"
+      },
+      "serverReadyAction": {
+        "action": "openExternally",
+        "pattern": "\\bNow listening on:\\s+(https?://\\S+)",
+        "uriFormat": "%s/openapi/v1.json"
+      }
+    },
+    {
+      "name": "Adjuntar a proceso .NET",
+      "type": "coreclr",
+      "request": "attach"
+    },
+    {
+      "name": "Web (Chrome)",
+      "type": "chrome",
+      "request": "launch",
+      "url": "http://localhost:5173",
+      "webRoot": "${workspaceFolder}/tfgweb/src",
+      "preLaunchTask": "web: dev"
+    }
+  ],
+  "compounds": [
+    {
+      "name": "Aplicación completa (API + Web)",
+      "configurations": ["API (.NET)", "Web (Chrome)"],
+      "stopAll": true
+    }
+  ]
+}
