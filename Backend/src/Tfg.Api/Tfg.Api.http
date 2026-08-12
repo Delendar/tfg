@@ -1,0 +1,7 @@
+@host = http://localhost:5058
+
+### Documento OpenAPI (solo en Development)
+GET {{host}}/openapi/v1.json
+Accept: application/json
+
+###

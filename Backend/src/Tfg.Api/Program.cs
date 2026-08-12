@@ -1,0 +1,44 @@
+using Tfg.Infrastructure;
+
+var builder = WebApplication.CreateBuilder(args);
+
+// Controladores con atributos ([ApiController]), no Minimal APIs.
+builder.Services.AddControllers();
+
+// Errores en formato ProblemDetails (RFC 7807).
+builder.Services.AddProblemDetails();
+
+builder.Services.AddOpenApi();
+
+// Composition root: registra persistencia, hashing, scraping, Maps, IA y JWT.
+builder.Services.AddInfrastructure(builder.Configuration);
+
+var app = builder.Build();
+
+if (app.Environment.IsDevelopment())
+{
+    app.MapOpenApi();
+}
+
+app.UseExceptionHandler();
+app.UseStatusCodePages();
+
+app.UseHttpsRedirection();
+
+// TODO: AddAuthentication().AddJwtBearer(...) + app.UseAuthentication() al
+// implementar CU-02 (inicio de sesión) y los tokens de refresco.
+app.UseAuthorization();
+
+app.MapControllers();
+
+// En despliegue, tfgweb/dist/ se copia a wwwroot y la SPA se sirve desde aquí:
+// app.UseStaticFiles();
+// app.MapFallbackToFile("index.html");
+
+app.Run();
+
+/// <summary>
+/// Declarado explícitamente para que <c>WebApplicationFactory&lt;Program&gt;</c>
+/// pueda referenciarlo desde el proyecto de pruebas de integración.
+/// </summary>
+public partial class Program;
