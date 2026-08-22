@@ -60,10 +60,17 @@ React.
 
 Justificación:
 
-1. **Accesibilidad.** shadcn/ui se construye sobre las primitivas de Radix UI, que implementan
-   captura de foco, navegación por teclado y atributos ARIA correctos en componentes complejos como
-   diálogos, menús y selectores. Cubre el requisito de accesibilidad sin necesidad de implementarlo
-   desde cero.
+1. **Accesibilidad.** shadcn/ui se construye sobre primitivas sin estilo que implementan captura de
+   foco, navegación por teclado y atributos ARIA correctos en componentes complejos como diálogos,
+   menús y selectores. Cubre el requisito de accesibilidad sin necesidad de implementarlo desde
+   cero. La capa de primitivas empleada es **Base UI** (`@base-ui/react`), no Radix UI: es la que
+   la CLI de shadcn instala por defecto en los proyectos nuevos —el estilo registrado en
+   `components.json` es `base-nova`— y por tanto la que corresponde a un proyecto iniciado en 2026.
+   La diferencia con Radix es de API, no de accesibilidad: Base UI compone mediante la propiedad
+   `render` donde Radix empleaba `asChild`, y cambia la firma de varios componentes (`Select` exige
+   la propiedad `items`, `Accordion` y `ToggleGroup` usan `multiple` en lugar de `type`, `Slider`
+   acepta un número escalar). Las diferencias completas están recogidas en
+   `.agents/skills/shadcn/rules/base-vs-radix.md`.
 2. **Propiedad del código de los componentes.** shadcn/ui no es una dependencia opaca: sus
    componentes se copian al propio repositorio (`src/components/ui/`). Esto permite comprender y
    modificar cada componente sin depender de la API de personalización de una librería externa.
@@ -87,7 +94,35 @@ Alternativas descartadas:
   ajuste al requisito de diseño responsive del proyecto.
 - **DaisyUI**: aporta únicamente clases CSS sobre Tailwind, sin primitivas accesibles para
   componentes interactivos como modales o desplegables.
-- **Headless UI**: menor catálogo de componentes que Radix UI y menor actividad de mantenimiento.
+- **Headless UI**: menor catálogo de componentes que Base UI y menor actividad de mantenimiento.
+- **Radix UI como capa de primitivas**: es la base histórica de shadcn/ui, y a ella responden
+  todavía la mayoría de los ejemplos de terceros. Se descarta porque la CLI ya no la instala por
+  defecto en proyectos nuevos y porque mezclar ambas obligaría a mantener dos convenciones de
+  composición distintas (`asChild` y `render`) dentro del mismo repositorio.
+
+### Paleta de color
+
+**Decisión: la paleta de partida de la interfaz es «Glowing Horizon»**
+(`utiles/glowing_horizon_palette.jpg`), con el naranja pastel `#FFB343` como color principal y
+`#42EAFF`, `#4272FF` y `#FF7E42` como complementarios.
+
+Justificación:
+
+1. **Un tema, no colores sueltos.** Los cuatro colores no se escriben en los componentes: alimentan
+   los tokens semánticos de `tfgweb/src/index.css` (`--primary`, `--accent`, `--chart-*`), que es
+   lo que shadcn/ui consume. Así el modo claro y el oscuro derivan de la misma definición y la CLI
+   puede regenerar un componente sin que pierda el aspecto.
+2. **Contraste entre las dos familias.** El eje cian-azul y el eje ámbar-naranja son casi
+   complementarios, lo que da un color de acento que se distingue del principal sin recurrir a un
+   tercer tono ajeno a la paleta. Es útil en el editor de planos, donde cada tipo de sección
+   —entrada, pasillo, zona de producto, zona de cobro— necesita ser distinguible de un vistazo.
+3. **La transición es acotada.** La rampa `--chart-1..5` ya recorre las familias ámbar y naranja;
+   lo que queda por reasignar es `--primary`, que hoy conserva el cian-azul que dejó la CLI de
+   shadcn en lugar del naranja principal de la paleta.
+
+La regla de código que se deriva de esta decisión —prohibición de colores literales en el marcado,
+con la conversión a OKLCH de los cuatro tonos— es
+[EC-20.13](/docs/CODING_STANDARDS.md#ec-2013-los-colores-salen-de-los-tokens-del-tema-nunca-del-marcado).
 
 ### Gestor de paquetes
 

@@ -1,11 +1,23 @@
 # Especificación: estándares de código del proyecto
 
 Fecha: 2026-08-12
-Estado: aprobado, pendiente de implementación
+Estado: **implementado el 2026-08-22**. El resultado es
+[docs/CODING_STANDARDS.md](/docs/CODING_STANDARDS.md); este documento se conserva como registro de
+las decisiones y las alternativas descartadas.
+
+Dos desviaciones respecto a lo planificado, ambas descubiertas al configurar las herramientas:
+
+- **`;` y comillas no son automatizables.** oxlint no implementa `semi` ni `quotes` —deja el formato
+  a un formateador—, así que EC-20.3 y la fila de comillas de EC-20.12 quedan con verificación
+  manual en lugar de con la regla `oxc/no-missing-semicolon` que preveía la tabla de más abajo.
+- **Tres reglas resultaron más automatizables de lo previsto.** `CS1591` limitado por ruta verifica
+  EC-30.1 (`///` en `Domain` y `Application`), `no-restricted-imports` verifica EC-40.3
+  (aislamiento entre módulos de `features/`) y `no-empty` verifica EC-50.2 en TypeScript. El plan
+  las daba por manuales.
 
 ## Objetivo
 
-Crear `Documentacion/CODING_STANDARDS.md` como **fuente única de las reglas de código** del
+Crear `docs/CODING_STANDARDS.md` como **fuente única de las reglas de código** del
 proyecto, y respaldarlo con la configuración de herramientas que impone mecánicamente todo lo
 que una máquina puede comprobar.
 
@@ -61,9 +73,9 @@ amplios se escriben solo cuando se piden de forma explícita.
 
 | Fichero | Acción |
 |---|---|
-| `Documentacion/CODING_STANDARDS.md` | **Nuevo.** Fuente única de las reglas de código |
+| `docs/CODING_STANDARDS.md` | **Nuevo.** Fuente única de las reglas de código |
 | `CLAUDE.md` | Puntero obligatorio al documento; el contenido con forma de regla se traslada |
-| `Documentacion/file_structure.md` §7 | Se traslada íntegra y se sustituye por un enlace |
+| `docs/file_structure.md` §7 | Se traslada íntegra y se sustituye por un enlace |
 | `.editorconfig` (raíz) | **Nuevo.** Formato y severidad de los analizadores de .NET |
 | `Backend/Directory.Build.props` | **Nuevo.** Propiedades comunes a los cuatro proyectos |
 | `tfgweb/.oxlintrc.json` | Ampliado desde las dos reglas actuales |
@@ -272,7 +284,7 @@ Sin reglas nuevas: enlaces a las `EC-NN` que conviene repasar antes de confirmar
 
 ## Criterios de aceptación
 
-1. `Documentacion/CODING_STANDARDS.md` existe, cubre las ocho decenas y toda regla lleva su
+1. `docs/CODING_STANDARDS.md` existe, cubre las ocho decenas y toda regla lleva su
    campo **Verificación**.
 2. Ninguna regla de código aparece enunciada en dos documentos. `CLAUDE.md` y `file_structure.md`
    enlazan a `CODING_STANDARDS.md` donde antes describían.

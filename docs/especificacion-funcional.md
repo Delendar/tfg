@@ -41,7 +41,7 @@
 
 1. El cliente navega a la pantalla de "Registrarse".
 2. El cliente visualiza los campos de texto obligatorios etiquetados como "Nombre de usuario (\*)", "Correo electrónico (\*)" y "Contraseña (\*)". El \* indica que son obligatorios.
-3. El cliente introduce en los campos de texto su nombre de usuario, correo electrónico y contraseña. (Invoca reglas de negocio [RN-10](/Documentacion/logica-de-negocio.md#rn-10-validaciones-de-datos-de-usuario) y [RN-SEG-01](/Documentacion/logica-de-negocio.md#rn-seg-01-hashing-de-contraseñas))
+3. El cliente introduce en los campos de texto su nombre de usuario, correo electrónico y contraseña. (Invoca reglas de negocio [RN-10](/docs/logica-de-negocio.md#rn-10-validaciones-de-datos-de-usuario) y [RN-SEG-01](/docs/logica-de-negocio.md#rn-seg-01-hashing-de-contraseñas))
 4. El cliente acciona el botón de "Crear cuenta".
 5. El sistema valida los campos de nombre de usuario y correo electrónico.
 6. El sistema guarda el nuevo registro de usuario.
@@ -78,9 +78,9 @@
 2. El usuario visualiza los campos de texto de "Correo electrónico" y "Contraseña".
 3. El usuario rellena ambos campos obligatorios.
 4. El usuario acciona el botón "Iniciar sesión".
-5. El sistema, en cliente, valida el campo de "Correo electrónico". (reglas de negocio [RN-10.3](/Documentacion/logica-de-negocio.md#rn-10-validaciones-de-datos-de-usuario))
+5. El sistema, en cliente, valida el campo de "Correo electrónico". (reglas de negocio [RN-10.3](/docs/logica-de-negocio.md#rn-10-validaciones-de-datos-de-usuario))
 6. El sistema realiza una petición de login.
-7. El sistema valida la coincidencia de credenciales de correo electrónico y contraseña invocando la regla [RN-20.2](/Documentacion/logica-de-negocio.md#202-coincidencia-de-credenciales)
+7. El sistema valida la coincidencia de credenciales de correo electrónico y contraseña invocando la regla [RN-20.2](/docs/logica-de-negocio.md#202-coincidencia-de-credenciales)
 8. El sistema responde y guarda la autenticación del usuario.
 9. El sistema navega al usuario a la página principal.
 

@@ -16,7 +16,7 @@ tfg/
 │   ├── src/
 │   └── tests/
 ├── tfgweb/                   # Aplicación React (SPA, TypeScript)
-├── Documentacion/            # Documentación del TFG y memoria
+├── docs/                     # Documentación del TFG y memoria
 ├── tfgapp.sln                # Solución de Visual Studio
 └── README.md
 ```
@@ -152,6 +152,8 @@ los stores se importan directamente allí donde se consumen. Se prevé que agrup
     "react": "^19",
     "react-dom": "^19",
     "react-router": "^8",
+    "@base-ui/react": "^1",
+    "lucide-react": "^1",
     "@tanstack/react-query": "^5",
     "zustand": "^5",
     "react-hook-form": "^7",
@@ -178,8 +180,10 @@ los stores se importan directamente allí donde se consumen. Se prevé que agrup
 Versiones mayores comprobadas frente al registro de npm en agosto de 2026; conviene reconfirmarlas
 en el momento de la instalación.
 
-Los componentes de shadcn/ui incorporan sus propias dependencias de Radix UI (`@radix-ui/react-*`)
-a medida que se añaden mediante la CLI.
+Los componentes de shadcn/ui se apoyan en las primitivas de Base UI (`@base-ui/react`), que la CLI
+añade a medida que se instalan. `components.json` fija el estilo `base-nova`; los ejemplos escritos
+para Radix (`asChild`, `Select` sin `items`, `type` en `Accordion`) no son válidos tal cual — ver
+`.agents/skills/shadcn/rules/base-vs-radix.md`.
 
 ### Diseño responsive
 
@@ -366,14 +370,17 @@ contrario, recargar la página en una ruta como `/planos/3` devolvería un 404.
 
 ## 7. Convenciones transversales
 
-- **Errores de la API**: formato `ProblemDetails` (RFC 7807). Los códigos definidos en las reglas de
-  negocio (`ERROR_EMAIL_ALREADY_EXISTS`, `ERROR_EMAIL_INVALID`) viajan en el cuerpo de la respuesta
-  para que el frontend pueda mostrar el mensaje correspondiente sin interpretar cadenas de texto.
-- **Validación**: la validación en cliente mediante Zod mejora la experiencia de usuario, pero la
-  autoritativa es siempre la del servidor. Ambas implementan las mismas reglas `RN-NN`.
-- **Autenticación**: token de acceso de vida corta en memoria y token de refresco revocable; el
-  envoltorio `lib/api-client.ts` intercepta las respuestas 401 y reintenta la petición tras
-  renovar el token.
-- **Nomenclatura**: `PascalCase` en C#, `camelCase` en TypeScript, `snake_case` en PostgreSQL. La
-  serialización JSON entre backend y frontend emplea `camelCase`, que es el comportamiento por
-  defecto de ASP.NET Core.
+Las reglas de código del proyecto —formato, nomenclatura, comentarios, límites entre capas, errores,
+tests y trazabilidad— residen en **[CODING_STANDARDS.md](/docs/CODING_STANDARDS.md)**, que es su
+fuente única y las identifica como `EC-NN.N`.
+
+Lo que antes describía esta sección se corresponde con:
+
+- Errores de la API en formato `ProblemDetails` → [EC-50.1](/docs/CODING_STANDARDS.md#ec-501-los-errores-de-la-api-se-devuelven-como-problemdetails).
+- Validación de cliente frente a la del servidor → [EC-50.3](/docs/CODING_STANDARDS.md#ec-503-la-validación-autoritativa-es-la-del-servidor).
+- Renovación del token en `lib/api-client.ts` → [EC-40.7](/docs/CODING_STANDARDS.md#ec-407-el-refresco-del-token-vive-solo-en-libapi-clientts).
+- Nomenclatura por lenguaje y serialización JSON → [EC-20.12](/docs/CODING_STANDARDS.md#ec-2012-convenciones-de-forma-por-lenguaje).
+
+Las reglas de organización de las secciones 1 y 2 siguen aquí: describen **dónde va cada cosa**, no
+cómo se escribe. La única que además se impone mecánicamente es el aislamiento entre módulos de
+`features/`, recogida como [EC-40.3](/docs/CODING_STANDARDS.md#ec-403-un-módulo-de-features-no-importa-del-interior-de-otro).
