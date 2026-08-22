@@ -1,0 +1,33 @@
+<Project>
+
+  <!--
+    Propiedades comunes a los proyectos de Backend/src y Backend/tests.
+    Centralizarlas evita que cada .csproj repita las mismas líneas y que se
+    separen entre sí con el tiempo. Ver docs/CODING_STANDARDS.md.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net9.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+
+    <!-- EC-20.10 Modo estricto obligatorio. -->
+    <Nullable>enable</Nullable>
+
+    <!--
+      EC-10 y EC-20: un aviso ignorado es una regla incumplida en silencio.
+      EnforceCodeStyleInBuild ejecuta en compilación las reglas IDExxxx que
+      define .editorconfig, no solo dentro del IDE.
+    -->
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <AnalysisMode>Recommended</AnalysisMode>
+
+    <!--
+      Necesario para que IDE0005 (using innecesario) se evalúe en compilación.
+      Como efecto secundario habilita CS1591 (miembro público sin comentario
+      XML), que .editorconfig activa solo en Tfg.Domain y Tfg.Application: es
+      la comprobación automática de EC-30.1.
+    -->
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+  </PropertyGroup>
+
+</Project>

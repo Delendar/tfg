@@ -2,7 +2,7 @@ namespace Tfg.Domain.Users;
 
 /// <summary>
 /// Usuario registrado del sistema. Se corresponde con la tabla <c>users</c>
-/// descrita en <c>Documentacion/arquitectura-de-datos.md</c>.
+/// descrita en <c>docs/arquitectura-de-datos.md</c>.
 /// </summary>
 /// <remarks>
 /// POCO sin dependencias de EF Core: la correspondencia con la tabla se define
