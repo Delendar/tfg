@@ -9,12 +9,12 @@
 
 function required(name: string, value: string | undefined): string {
   if (!value) {
-    throw new Error(`Falta la variable de entorno ${name} (defínela en .env.local)`)
+    throw new Error(`Falta la variable de entorno ${name} (defínela en .env.local)`);
   }
-  return value
+  return value;
 }
 
 export const env = {
   apiUrl: required('VITE_API_URL', import.meta.env.VITE_API_URL),
   googleMapsApiKey: import.meta.env.VITE_GOOGLE_MAPS_API_KEY ?? '',
-} as const
+} as const;
