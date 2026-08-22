@@ -120,6 +120,19 @@ Justificación:
    lo que queda por reasignar es `--primary`, que hoy conserva el cian-azul que dejó la CLI de
    shadcn en lugar del naranja principal de la paleta.
 
+**La paleta es de acento, no de superficie.** Los fondos y el texto corriente se quedan en los
+neutros por defecto de shadcn —blanco con texto casi negro, gris muy oscuro con texto casi blanco—,
+y los cuatro colores se reservan para bordes, botones, símbolos y textos que actúan como enlace. El
+motivo es medible: los tres primeros rondan entre 1.8:1 y 2.5:1 de contraste sobre blanco, de modo
+que como texto pequeño incumplirían el requisito de accesibilidad que justifica el punto 1 de la
+sección anterior. Como relleno con texto oscuro encima rinden 8.6:1, y sobre el gris del modo
+oscuro, entre 6:1 y 10.5:1.
+
+Las reglas de código que se derivan de esta decisión —prohibición de colores literales en el
+marcado, y el reparto por uso con sus variantes de claridad— son
+[EC-20.13](/docs/CODING_STANDARDS.md#ec-2013-los-colores-salen-de-los-tokens-del-tema-nunca-del-marcado)
+y [EC-20.14](/docs/CODING_STANDARDS.md#ec-2014-la-base-es-neutra-la-paleta-es-para-los-detalles).
+
 La regla de código que se deriva de esta decisión —prohibición de colores literales en el marcado,
 con la conversión a OKLCH de los cuatro tonos— es
 [EC-20.13](/docs/CODING_STANDARDS.md#ec-2013-los-colores-salen-de-los-tokens-del-tema-nunca-del-marcado).

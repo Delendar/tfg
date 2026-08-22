@@ -205,8 +205,19 @@ de la paleta de Tailwind como `bg-sky-400`. Se usan los tokens semánticos decla
 `tfgweb/src/index.css`: `bg-primary`, `text-muted-foreground`, `border-border`, `bg-destructive`.
 Si hace falta un color que ningún token cubre, se añade primero el token.
 
-La paleta de la que derivan esos tokens es **Glowing Horizon**
-(`utiles/glowing_horizon_palette.jpg`). Es la referencia de partida al elegir colores para la web:
+**Por qué:** un tema con una sola fuente es lo que permite el modo claro y oscuro y que la CLI de
+shadcn regenere sus componentes sin perder el aspecto.
+
+**Verificación:** manual — buscar literales de color y utilidades de color de Tailwind bajo
+`tfgweb/src/`. `components/ui/` queda excluido: lo genera la CLI.
+
+### EC-20.14 La base es neutra; la paleta es para los detalles
+
+El fondo y el texto corriente son los neutros por defecto de shadcn: blanco con texto casi negro en
+modo claro, gris muy oscuro con texto casi blanco en modo oscuro. **Glowing Horizon**
+(`utiles/glowing_horizon_palette.jpg`) no se usa para superficies ni para cuerpos de texto: queda
+para los detalles —bordes, botones, símbolos y los textos que actúan como enlace o acción, del tipo
+«Mostrar más»—.
 
 | Papel | Hex | OKLCH |
 |---|---|---|
@@ -215,20 +226,33 @@ La paleta de la que derivan esos tokens es **Glowing Horizon**
 | Complementario 2 | `#4272FF` | `oklch(0.600 0.216 265.8)` |
 | Complementario 3 | `#FF7E42` | `oklch(0.732 0.173 43.7)` |
 
-Al añadir tokens nuevos se permanece en la paleta; salirse de ella es una decisión de diseño que se
-justifica, no un descuido.
+Los cuatro son colores claros, así que **sirven como relleno con texto oscuro encima, no como color
+de texto sobre blanco**. De ahí que el acento se desdoble en dos claridades según el modo:
 
-El tema de `index.css` es todavía el que dejó la CLI de shadcn y **no está alineado con estos
-papeles**: su `--primary` cae en el eje cian-azul, no en el naranja principal, mientras que la rampa
-`--chart-1..5` sí recorre las familias ámbar y naranja. Reasignar los tokens al esquema de la paleta
-está pendiente y es trabajo de la maquetación, no de esta regla.
+| Uso | Modo claro | Modo oscuro |
+|---|---|---|
+| Texto corriente y fondo | neutros por defecto de shadcn | neutros por defecto de shadcn |
+| Relleno de botón | `#FFB343` con texto oscuro (8.6:1) | `#FFB343` con texto oscuro (8.6:1) |
+| Texto interactivo («Mostrar más») | `oklch(0.580 0.216 265.8)` = `#3D6BF8` (4.5:1) | `oklch(0.660 0.216 265.8)` = `#5286FF` (4.5:1) |
+| Borde o símbolo decorativo | cualquiera de los cuatro | cualquiera de los cuatro |
+| Borde, anillo de foco o icono que indica estado | variante oscurecida, mínimo 3:1 — el ámbar exige bajar a `oklch(0.675 0.151 72.8)` | color original |
 
-**Por qué:** un tema con una sola fuente es lo que permite el modo claro y oscuro y que la CLI de
-shadcn regenere sus componentes sin perder el aspecto. Fijar además la paleta de partida evita que
-cada pantalla invente su propio azul.
+El azul es el elegido para el texto interactivo porque es el único de los cuatro que sigue
+leyéndose como sí mismo tras oscurecerlo: el ámbar a 4.5:1 se convierte en `#AC6600`, un marrón que
+ya no parece el color de la marca.
 
-**Verificación:** manual — buscar literales de color y utilidades de color de Tailwind bajo
-`tfgweb/src/`. `components/ui/` queda excluido: lo genera la CLI.
+**Por qué:** los tres primeros colores de la paleta rondan 1.8–2.5:1 sobre blanco. Usarlos como
+texto pequeño incumpliría el requisito de accesibilidad con el que
+[stack_tech.md](/docs/stack_tech.md) justifica la elección de shadcn/ui, y lo haría en la parte de
+la interfaz que más se lee. Reservarlos para relleno y decoración aprovecha justo donde son fuertes:
+sobre el gris oscuro del modo noche rinden entre 6:1 y 10.5:1.
+
+Nota de estado: `index.css` conserva todavía el tema que dejó la CLI —su `--primary` está en el eje
+cian-azul, no en el naranja principal—. Reasignar los tokens a esta tabla es trabajo de maquetación
+pendiente, no de esta regla.
+
+**Verificación:** manual — comprobar el ratio de contraste al introducir un color de la paleta en
+texto, borde de estado o anillo de foco.
 
 ---
 
@@ -587,7 +611,7 @@ Sin reglas nuevas. Es la lista de las que más se incumplen sin querer.
 - [ ] El código que implementa una `RN` la cita; el manejador nombra su `CU` (EC-30.4, EC-70.1).
 - [ ] Ni código comentado ni `TODO` sin fecha (EC-30.5).
 - [ ] Sin dependencias nuevas no acordadas (EC-80.3).
-- [ ] Sin colores literales fuera de `index.css` (EC-20.13).
+- [ ] Sin colores literales fuera de `index.css`; la paleta solo en detalles (EC-20.13, EC-20.14).
 - [ ] El mensaje de commit va en español y cita `CU` / `RN` (EC-70.4).
 
 ## Apéndice B: qué impone cada herramienta
@@ -605,6 +629,7 @@ Sin reglas nuevas. Es la lista de las que más se incumplen sin querer.
 | EC-20.12 `const` sobre `let`, nunca `var` | `prefer-const`, `no-var` | `.oxlintrc.json` |
 | EC-20.12 `SCREAMING_SNAKE_CASE`, comillas | No automatizable en oxlint | — |
 | EC-20.13 Colores por token | No automatizable | — |
+| EC-20.14 Base neutra, paleta para detalles | No automatizable — comprobar contraste a mano | — |
 | EC-30.1 `///` en miembros públicos | `CS1591`, limitado a `Domain` y `Application` | `.editorconfig` |
 | EC-40.3 Aislamiento entre `features/` | `no-restricted-imports` sobre `@/features/*/**` | `.oxlintrc.json` |
 | EC-50.2 Sin `catch` vacío | `no-empty` (`allowEmptyCatch: false`) | `.oxlintrc.json` |
