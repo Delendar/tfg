@@ -372,3 +372,109 @@ optimización de rutas dentro de un plano.
 Durante la fase de modelado no se genera una migración por tabla: se escriben todas las
 entidades y configuraciones, se genera una vez, se revisa el SQL con `migrations script` y se
 corrige con `migrations remove` mientras no esté aplicada.
+
+## Color: contraste, WCAG y OKLCH
+
+Vocabulario necesario para leer las decisiones de color del frontend. Los tokens del tema viven
+en `tfgweb/src/index.css` y están escritos en OKLCH; los umbrales que deciden qué color puede ir
+sobre cuál son los de WCAG.
+
+### Ratio de contraste
+
+Número que mide cuánto se distingue un color de otro cuando uno está encima del otro. Se calcula
+a partir de la **luminancia relativa** de cada uno —cuánta luz emite, `0.2126·R + 0.7152·G +
+0.0722·B` sobre los canales linealizados— con la fórmula `(Lclara + 0.05) / (Loscura + 0.05)`.
+
+- El rango va de **1:1** (dos colores idénticos) a **21:1** (negro puro sobre blanco puro).
+- Es **simétrico**: `#4272FF` sobre blanco y blanco sobre `#4272FF` dan el mismo 4.13:1. Cambiar
+  cuál es el fondo y cuál el texto no altera el número.
+- El `0.05` de la fórmula representa la luz ambiente que refleja la pantalla. Es lo que impide
+  que el ratio se dispare a infinito contra el negro absoluto.
+
+### Los umbrales de WCAG
+
+WCAG (*Web Content Accessibility Guidelines*) fija el ratio mínimo según el tamaño del texto y
+según si el elemento es texto o no. Los tres que se usan en este proyecto:
+
+| Caso | Mínimo | Criterio |
+|---|---|---|
+| Texto normal | **4.5:1** | 1.4.3 (nivel AA) |
+| Texto grande | **3:1** | 1.4.3 (nivel AA) |
+| Elemento no textual | **3:1** | 1.4.11 |
+| Texto normal, nivel exigente | **7:1** | 1.4.6 (nivel AAA) |
+
+«Texto grande» significa 18 pt (24 px) o 14 pt en negrita (18.66 px) en adelante. «Elemento no
+textual» son bordes, iconos y anillos de foco que **comunican estado**: si el borde es puramente
+decorativo y quitarlo no perdería información, no tiene mínimo.
+
+### OKLCH: `L`, `C` y `H`
+
+Espacio de color en el que están escritos los tokens de `index.css`. Tres componentes:
+
+- `L` — claridad percibida, de `0` (negro) a `1` (blanco).
+- `C` — croma: `0` es gris puro y el valor sube cuanto más saturado. En la práctica rara vez
+  pasa de `0.4`.
+- `H` — tono, en grados de `0` a `360`.
+
+Su utilidad frente a HSL es que `L` es **perceptualmente uniforme**: dos colores con la misma `L`
+se ven igual de claros aunque sean de tonos distintos, cosa que en HSL no ocurre. Por eso, para
+oscurecer un color conservando su identidad, se baja `L` y se dejan `C` y `H` intactos.
+
+### La claridad de OKLCH no es la luminancia de WCAG
+
+Son dos magnitudes distintas y no se pueden intercambiar: la `L` de OKLCH modela cómo percibe el
+ojo la claridad, y la luminancia de WCAG es una suma ponderada de los canales físicos. Con la
+misma `L` y el mismo `C`, cambiando solo el tono, el contraste sobre blanco varía:
+
+| OKLCH | Color | Sobre blanco |
+|---|---|---|
+| `oklch(0.60 0.15 72.8)` | `#B56E00` | 4.04:1 |
+| `oklch(0.60 0.15 207.5)` | `#0097AE` | 3.49:1 |
+| `oklch(0.60 0.15 265.8)` | `#557BD9` | 4.04:1 |
+| `oklch(0.60 0.15 43.7)` | `#C75D29` | 4.19:1 |
+
+La consecuencia práctica es que no existe un valor de `L` que garantice cumplir 4.5:1: hay que
+convertir a sRGB y medir. Los valores de EC-20.14 se obtuvieron bajando `L` en pasos hasta
+cruzar el umbral, no despejándolo de una fórmula.
+
+### Por qué la paleta Glowing Horizon no sirve como color de texto
+
+Los cuatro colores son claros, así que su luminancia se parece a la del blanco y el contraste
+contra él es bajo:
+
+| Color | Sobre blanco | Como relleno, con texto `#252525` encima |
+|---|---|---|
+| `#FFB343` | 1.78:1 | 8.60:1 |
+| `#42EAFF` | 1.45:1 | 10.54:1 |
+| `#4272FF` | 4.13:1 | — |
+| `#FF7E42` | 2.53:1 | 6.07:1 |
+
+Ninguno llega a 4.5:1 sobre blanco, ni siquiera el azul. Invertidos —el color como fondo y el
+texto oscuro encima— los mismos colores rinden entre 6:1 y 10.5:1, porque entonces la diferencia
+de luminancia se mide contra el gris oscuro y no contra el blanco. De ahí el reparto del tema:
+la paleta va en rellenos y decoración, y el texto interactivo usa una variante oscurecida del
+azul.
+
+Tratado formalmente en `docs/CODING_STANDARDS.md` EC-20.14 y en `stack_tech.md`, §Paleta de color.
+
+### Calcular el ratio de contraste
+
+Script mínimo, sin dependencias, para comprobar un par de colores antes de usarlos:
+
+```python
+def luminancia(hexa):
+    hexa = hexa.lstrip('#')
+    canales = [int(hexa[i:i+2], 16) / 255 for i in (0, 2, 4)]
+    lineal = [c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4 for c in canales]
+    return 0.2126 * lineal[0] + 0.7152 * lineal[1] + 0.0722 * lineal[2]
+
+def contraste(a, b):
+    clara, oscura = sorted([luminancia(a), luminancia(b)], reverse=True)
+    return (clara + 0.05) / (oscura + 0.05)
+
+print(contraste('#3D6BF8', '#FFFFFF'))   # 4.5094 -> cumple el 4.5:1 de texto normal
+```
+
+Para pasar de OKLCH a hexadecimal hace falta además la conversión OKLab → sRGB; el navegador ya
+la hace, así que en las herramientas de desarrollo el valor calculado de un `oklch(...)` aparece
+directamente en `rgb()`.
