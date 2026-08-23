@@ -373,6 +373,58 @@ Durante la fase de modelado no se genera una migración por tabla: se escriben t
 entidades y configuraciones, se genera una vez, se revisa el SQL con `migrations script` y se
 corrige con `migrations remove` mientras no esté aplicada.
 
+## PostgreSQL: índices GIN
+
+### Índices GIN
+
+GIN (*Generalized Inverted Index*) indexa un valor compuesto por sus elementos: de un `jsonb`,
+cada par clave-valor; de un texto con `gin_trgm_ops`, cada trigrama. Cada elemento apunta a la
+lista de filas que lo contienen. Eso es lo que permite resolver el operador de contención `@>`
+sobre `jsonb`, y `LIKE '%x%'`, `ILIKE` y el operador de similitud `%` de `pg_trgm` sobre texto;
+ninguno de ellos puede usar un B-tree.
+
+Que el índice exista no significa que se use: el planificador compara su coste con el de recorrer
+la tabla entera, y en una tabla pequeña gana el recorrido completo.
+
+```sql
+-- 500 filas, jsonb de dos claves, índice GIN creado y ANALYZE ejecutado
+EXPLAIN ANALYZE SELECT * FROM t WHERE attrs @> '{"lactosa":"sin"}';
+-- Seq Scan on t  (cost=0.00..11.25 rows=166)  Buffers: local hit=5
+```
+
+Esas 500 filas ocupan 40 kB, cinco páginas de 8 kB: leerlas todas evaluando el `@>` cuesta menos
+que descender por el índice y volver al montón a por cada coincidencia. Con las mismas columnas y
+50 000 filas (≈4 MB) el plan pasa a `Bitmap Index Scan`, tanto con un predicado que selecciona 1 de
+cada 97 filas como con uno que selecciona la mitad: aquí pesa mucho más el tamaño de la tabla que
+la selectividad del predicado, porque evaluar `@>` fila a fila es caro.
+
+Contrapartida del índice: ocupa espacio y se mantiene en cada `INSERT` y en cada `UPDATE` de la
+columna indexada.
+
+Medido sobre PostgreSQL 18 en la base de datos `tfg`, con tablas temporales.
+
+### Declarar índices GIN y extensiones desde EF Core
+
+Los índices y las extensiones se declaran en la configuración con API fluida de
+`Tfg.Infrastructure`; lo escrito a mano en el fichero de migración desaparece al regenerarla.
+
+```csharp
+// en OnModelCreating
+modelBuilder.HasPostgresExtension("pg_trgm");
+
+// en la configuración de la entidad
+builder.HasIndex(p => p.Attributes).HasMethod("gin");
+builder.HasIndex(t => t.Label).HasMethod("gin").HasOperators("gin_trgm_ops");
+```
+
+`HasPostgresExtension` es lo que hace que la migración emita el `CREATE EXTENSION`. Sin esa línea
+la clase de operadores `gin_trgm_ops` no existe en la base de datos y el `CREATE INDEX` falla al
+aplicar la migración. Los tres métodos los aporta el proveedor
+`Npgsql.EntityFrameworkCore.PostgreSQL` (9.0.4 en este proyecto), no EF Core.
+
+Tratado formalmente en
+`docs/superpowers/specs/2026-08-22-catalogo-y-escaneo-de-precios-design.md`.
+
 ## Color: contraste, WCAG y OKLCH
 
 Vocabulario necesario para leer las decisiones de color del frontend. Los tokens del tema viven

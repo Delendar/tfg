@@ -447,6 +447,50 @@ Debe estar escrito: en la defensa la respuesta buena es «lo consideré y lo dej
   es una limitación de la fuente de datos que afecta directamente a la promesa que se le hace al
   usuario.
 
+## Potenciales futuras mejoras
+
+Nada de esta sección entra en el alcance del TFG. Son posibilidades que se han hecho visibles
+mientras se diseñaba el sistema y que conviene dejar anotadas: el esquema propuesto las admite sin
+migración, y esa propiedad se pierde de vista si nadie la escribe.
+
+### Perfil de atributos en el recomendador
+
+`shopping_list_item` guarda `term_id`, no `item_id`; el concepto se obtiene por *join* con
+`catalog_terms`. La escritura, por tanto, no pierde el detalle fino —queda registrado «Leche sin
+lactosa», no solo «Leche»— aunque el recomendador agregue por concepto.
+
+Eso abre una personalización que **no es co-ocurrencia, sino un reordenado posterior**: la matriz
+se sigue calculando sobre conceptos, devuelve «Yogur», y después se elige qué término de «Yogur»
+presentar según el perfil de atributos del usuario, deducido de los términos que ya tiene en sus
+listas. Reutiliza `product_attributes.is_restrictive` tal cual: un atributo que en el escaneo es
+filtro duro tampoco se relaja en una recomendación.
+
+La variante ingenua —calcular la co-ocurrencia sobre `term_id` en vez de `item_id`— queda
+descartada también aquí. El número de celdas de la matriz crece con el cuadrado del número de
+claves, y pasar de unos 150 conceptos a varios cientos de términos reparte las mismas listas entre
+muchas más celdas: con los volúmenes de usuarios previsibles no converge. La densidad del concepto
+es justamente lo que lo hace buena clave.
+
+Hay una condición que depende de decisiones todavía abiertas: si al eliminar una lista de la compra
+se borran físicamente sus filas de `shopping_list_item`, desaparece el corpus del que sale la
+matriz. Se decide al especificar los casos de uso de listas, antes que cualquier recomendador.
+
+### Índice GIN sobre `catalog_terms.attributes`
+
+Valorado y **descartado**. `catalog_terms` son unos cientos de filas, y a esa escala el
+planificador no elige el índice: recorrer la tabla entera evaluando `@>` sale más barato que bajar
+por el GIN y volver al montón. Comprobado sobre PostgreSQL 18 con una tabla de 500 filas, dos
+claves por fila y el índice creado: `EXPLAIN ANALYZE` devuelve `Seq Scan`, cinco páginas leídas. Un
+GIN no es gratis —ocupa y se mantiene en cada escritura—, así que sería coste sin contrapartida.
+
+El GIN sobre `attributes` se amortiza donde hay volumen, que es `site_products`, y ahí ya está
+declarado. Con las mismas condiciones y 50 000 filas el planificador pasa a `Bitmap Index Scan`.
+
+El mismo razonamiento roza al índice `gin_trgm_ops` sobre `catalog_terms.label` que este diseño sí
+incluye: con unos cientos de filas tampoco es necesario. Se mantiene porque el autocompletado es la
+única consulta en camino interactivo —se dispara en cada pulsación— y porque es la tabla que
+crecería si el catálogo se ampliase. Consta como índice preventivo, no como optimización medida.
+
 ## Pruebas
 
 Se aplica EC-60.1: obligatorio en tres sitios y solo en tres. Aquí caen dos.
