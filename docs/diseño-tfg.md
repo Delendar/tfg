@@ -94,6 +94,38 @@ La vinculación de un plano se define por la creación de una relación entre el
 
 Ejemplo: si un plano hace referencia al supermercado Carrefour de la Avenida Alfonso Molina, la vinculación se entiende como el hecho de relacionar dicho plano con el edificio real mediante uso de Google Maps para su identificación.
 
+### Catálogo de productos
+
+Vocabulario del catálogo normalizado de productos y del escaneo de precios. Diseño completo en
+[la especificación de catálogo y escaneo de precios](/docs/superpowers/specs/2026-08-22-catalogo-y-escaneo-de-precios-design.md)
+y en [arquitectura-de-datos.md](/docs/arquitectura-de-datos.md#sistema-de-recomendación-por-co-ocurrencia).
+
+- **Concepto**: el nivel de granularidad al que se calcula la co-ocurrencia del sistema
+  recomendador. Por ejemplo «Leche» o «Yogur». Es deliberadamente denso: en torno a 150 filas para
+  todo el sistema.
+- **Término del catálogo**: lo que el usuario ve en el desplegable de autocompletado al añadir un
+  ítem a una lista de la compra, y a la vez el léxico con el que el emparejador de scraping
+  reconoce los nombres crudos de los sitios. Por ejemplo «Leche sin lactosa». Todo concepto tiene
+  al menos un término «desnudo», sin atributos, que lo representa cuando no se pide ninguna
+  variante concreta.
+- **Oferta**: el producto concreto del catálogo en línea de un sitio, con su nombre crudo intacto.
+  No hay identidad de producto entre sitios: la misma leche vendida por dos cadenas distintas son
+  dos ofertas distintas, sin nada que las una más allá de compartir concepto.
+- **Atributo restrictivo / atributo relajable**: un atributo restrictivo (`lactosa`, `gluten`) es
+  un filtro duro que el escaneo de precios nunca relaja; ofrecerle a un usuario celíaco un producto
+  con gluten no es una recomendación imperfecta, es un resultado incorrecto. Un atributo relajable
+  (`grasa`, `tratamiento`) sí puede incumplirse a cambio de encontrar una oferta más barata.
+
+Un **sitio** es la cadena con catálogo en línea sobre la que el sistema hace escaneo de precios
+(p. ej. Gadis, Carrefour). No debe confundirse con el punto de venta o POI definido más arriba: un
+sitio puede tener varios puntos de venta físicos, y un punto de venta no tiene por qué pertenecer a
+un sitio con escaneo de precios implementado.
+
+Los precios que el sistema conoce son los del catálogo en línea del sitio, no los del lineal físico
+del punto de venta: las cadenas pueden variar precios por provincia o por tienda, así que el precio
+mostrado no tiene por qué coincidir exactamente con el que el usuario encuentre en el
+establecimiento.
+
 ## Funcionalidades de usuario {#funcionalidades-usuario}
 
 ### Cuenta {#funcionalidades-usuario-cuenta}

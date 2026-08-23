@@ -377,6 +377,65 @@ mientras que `DbContext` se registra con ámbito *scoped*, por lo que resulta ne
 Si en el futuro se requiriesen reintentos, historial de ejecuciones o un panel de control, podría
 sustituirse por Hangfire sin alterar la lógica de scraping.
 
+### Catálogo normalizado de productos y escaneo de precios
+
+**Decisión: catálogo en dos niveles —concepto y término del catálogo—, con las variantes
+representadas como atributos en `JSONB`, en lugar de un árbol de ítems o un modelo EAV.**
+
+Un producto con dos atributos (p. ej. «desnatada» y «sin lactosa») se encuentra por cualquiera de
+los dos sin que el catálogo tenga que crecer combinatoriamente por cada combinación posible.
+
+Alternativas descartadas:
+
+- **Árbol de ítems** (`catalog_items.parent_id`, con «Leche sin lactosa» colgando de «Leche»):
+  conceptualmente el más simple, pero un nodo del árbol es un cubo y un SKU solo cabe en uno; un
+  producto con dos atributos («Leche Kaiku sin lactosa desnatada») tendría que archivarse bajo uno
+  de los dos y quien buscase el otro no lo encontraría nunca. Cubrir el caso exige un nodo por
+  combinación.
+- **EAV** (`attributes` + `attribute_values` + `product_attribute`), el modelo de Magento y
+  PrestaShop: máxima flexibilidad, pero filtrar por dos atributos son dos *self-joins* y no hay
+  tipado; `JSONB` con índice GIN resuelve lo mismo con una tabla y una consulta.
+- **Columnas por categoría** (una tabla `milk_products`, otra `yogurt_products`): no escala en un
+  catálogo abierto.
+- **Híbrido árbol + atributos**: permitiría además navegar el catálogo por jerarquía, pero se
+  descarta por plazo —son dos modelos pagados para usar uno y medio.
+
+Otras decisiones del mismo diseño, con su motivo:
+
+- **Los atributos restrictivos** (`lactosa`, `gluten`) **son un filtro duro que el escaneo de
+  precios nunca relaja**: ofrecer leche normal a quien pidió sin lactosa es un resultado
+  incorrecto, no uno peor. Los relajables (`grasa`, `tratamiento`) sí se pueden incumplir a cambio
+  de una oferta más barata.
+- **El catálogo se origina en una semilla curada a mano**, redactada a partir de un primer scrape
+  real, y no en agrupación automática de los nombres crudos: da realismo al corpus sin el riesgo de
+  que la agrupación no converja.
+- **No se modela identidad de producto entre sitios**: ninguna funcionalidad la necesita y es la
+  parte cara del proyecto.
+- **El histórico de precios (`prices`) es *append-only* y solo inserta cuando el precio cambia**
+  respecto al último conocido, en vez de una copia periódica del catálogo entero.
+- **El precio vigente se desnormaliza en `site_products`**, para que el camino de lectura del
+  escaneo no tenga que tocar el histórico.
+- **El criterio de «más barato» usa `price_per_unit` cuando se conoce y `price` cuando no**: sin
+  ello, un pack de 6 parece más caro que un brik suelto.
+- **No se modelan categorías de producto** (YAGNI): ninguna funcionalidad navega el catálogo por
+  jerarquía.
+
+Alternativas descartadas para el origen del catálogo y las categorías:
+
+- **Sin catálogo propio, con búsqueda de texto completo sobre los nombres crudos scrapeados**:
+  resolvería el escaneo de precios sin curación manual, pero mata el recomendador por
+  co-ocurrencia —sin clave normalizada, «leche sin lactosa», «Leche s/lactosa» y «leche sinlactosa»
+  son tres productos distintos y la matriz no converge.
+- **Catálogo derivado automáticamente del scraping por agrupación de nombres crudos por
+  trigramas**: es lo que haría un sistema real, pero es un mini-proyecto de *entity resolution* con
+  riesgo de no converger dentro del plazo.
+- **Taxonomía externa importada** (categorías en español de Open Food Facts, taxonomía de
+  productos de Google): miles de nodos y jerarquía gratis, pero ruidosa, con traducciones
+  irregulares y no pensada para listas de la compra.
+
+Restricción de plazo, la misma que atraviesa `CODING_STANDARDS.md`: sin producto canónico entre
+sitios, sin tabla de categorías, sin moderación de emparejamientos.
+
 ### Object Relational Mapper
 
 Entity Framework, tooling con LINQ. A no ser que haya algo mejor.

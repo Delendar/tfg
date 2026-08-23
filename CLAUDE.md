@@ -137,6 +137,17 @@ Términos que aparecen indistintamente en documentación y deben usarse con prec
 - **[Tu Biblioteca]**: los planos y listas guardados por un usuario, propios o importados de otros.
 - Un plano se **vincula** a uno o más POIs; la valoración (upvote) es por par plano-POI, no por
   plano, porque un mismo plano puede ser preciso para un POI y no para otro.
+- **Concepto** (`catalog_items`): el nivel de granularidad del recomendador por co-ocurrencia
+  («Leche», «Yogur»); no lo confundas con un **término del catálogo** ni con una **oferta**.
+- **Término del catálogo** (`catalog_terms`): la entrada del desplegable de autocompletado y el
+  léxico del emparejador de scraping («Leche sin lactosa»); un concepto más un conjunto de
+  atributos.
+- **Oferta** (`site_products`): el producto concreto de un **sitio** (cadena con catálogo en
+  línea, no confundir con el POI/punto de venta) con su nombre crudo intacto. No hay identidad de
+  producto entre sitios: dos ofertas de dos cadenas nunca son «el mismo producto».
+- **Atributo restrictivo / relajable**: un restrictivo (`lactosa`, `gluten`) es un filtro duro que
+  el escaneo de precios nunca relaja; uno relajable (`grasa`, `tratamiento`) sí puede incumplirse a
+  cambio de una oferta más barata.
 
 ## Decisiones de arquitectura ya cerradas
 
