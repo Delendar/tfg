@@ -313,6 +313,51 @@ configuraciones fluidas contra `AppDbContextModelSnapshot.cs`.
 el único que describe el modelo completo actual, y nunca se ejecuta: existe solo como base de
 comparación para el siguiente diff.
 
+### Qué controla el contenido de una migración
+
+`dotnet ef migrations add` no tiene ninguna opción para elegir ficheros ni entidades; `--help` solo
+ofrece `-o`, `-n`, `-c`, `-p` y `-s`. La unidad no es «estos ficheros» sino «todo el modelo en este
+instante»: el comando compila el ensamblado, construye el modelo de EF y lo compara con
+`AppDbContextModelSnapshot.cs`.
+
+De ahí que escribir dos entidades y cablear las dos antes de generar produzca **una** migración con
+las dos tablas. Para obtener dos hay que generarlas escalonadas: cablear la primera entidad,
+`migrations add`, cablear la segunda, `migrations add`. La segunda lleva solo la tabla nueva, porque
+la primera ya está en la instantánea.
+
+Los dos ficheros que gobiernan las migraciones deciden cosas distintas:
+
+| | Dónde vive | Qué decide |
+|---|---|---|
+| `AppDbContextModelSnapshot.cs` | En el repositorio | Qué entra en la próxima migración que se genere |
+| `__EFMigrationsHistory` | En la base de datos | Cuáles de las ya existentes se aplican |
+
+`database update` no fusiona las migraciones pendientes: las aplica una a una, en orden de sello
+temporal.
+
+### Qué hace que una entidad esté en el modelo de EF
+
+Que exista el fichero `Upvote.cs` no basta. EF descubre una entidad por tres vías, y con cualquiera
+de ellas la entidad queda dentro del modelo:
+
+1. Un `DbSet<Upvote>` declarado en la clase del `DbContext`.
+2. Una `UpvoteConfiguration : IEntityTypeConfiguration<Upvote>` que recoja
+   `ApplyConfigurationsFromAssembly`.
+3. Una propiedad de navegación desde otra entidad que ya esté en el modelo.
+
+Comprobado en este repositorio: comentando `DbSet<User>` en `AppDbContext` y en `IAppDbContext`, y
+dejando `UserConfiguration.cs` en su sitio, la migración generada sale con el `Up()` **vacío** —
+`users` seguía en el modelo—. Moviendo además `UserConfiguration.cs` fuera del proyecto, la
+migración generada contiene `migrationBuilder.DropTable(name: "users")`.
+
+`IAppDbContext` no interviene en esto: es una interfaz de `Tfg.Application` y EF Core no la conoce.
+Si se comenta el `DbSet` de la implementación hay que comentarlo también en la interfaz, pero para
+que el código compile, no porque afecte al modelo. `User.cs` tampoco interviene: un POCO al que
+nadie referencia es invisible para EF.
+
+Con `TreatWarningsAsErrors` activo, comentar un `DbSet` obliga a comentar también su `///` y los
+`using` que queden sin usar: CS1587 e IDE0005 son errores de compilación, no avisos.
+
 ### Una migración aplicada es inmutable
 
 La identidad de una migración es la cadena completa que guarda
