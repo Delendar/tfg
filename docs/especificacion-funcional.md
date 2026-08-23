@@ -172,7 +172,7 @@ Posibles incrementos: Elaborar un sistema de blacklist de tokens con Redis en el
 2. El usuario acciona el botón de "Eliminar mi cuenta".
 3. El sistema muestra alusuario un mensaje con la información y elecciones: "Está seguro que desea empezar el proceso de borrado de la cuenta? Esto es una acción irreversible y se perderán todos los datos de su perfil y cuenta. En caso de querer usar otra vez la aplicación deberá crearse una cuenta nueva." así como dos opciones "Si, seguir con el proceso." y "NO.". La segunda opción "NO" será el botón predeterminado para la navegación por teclado.
 4. El cliente acciona el botón "Si, seguir con el proceso.".
-5. El sistema muestra al usuario un mensaje con la información y elecciones: "Por favor, confirme nuevamente que desea borrar su cuenta. Esta es una acción irreversible y se perderán todos los datos de su perfil y cuenta." así como dos opciones: "Sí, deseo borrar mi cuenta." y "NO, no borres mi cuenta."
+5. El sistema muestra al usuario un mensaje con la información y elecciones: "Por favor, confirme nuevamente que desea borrar su cuenta. Esta es una acción irreversible y se perderán todos los datos de su perfil y cuenta. Tus listas y planos creados se anonimizarán para su uso interno estadístico." así como dos opciones: "Sí, deseo borrar mi cuenta." y "NO, no borres mi cuenta."
 6. El cliente acciona el botón "Sí, deseo borrar mi cuenta.".
 7. El sistema realiza una petición para el borrado de la cuenta del usuario.
 8. El sistema cierra la sesión del usuario.
