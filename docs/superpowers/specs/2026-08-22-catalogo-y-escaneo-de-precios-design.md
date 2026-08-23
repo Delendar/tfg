@@ -149,7 +149,7 @@ lactosa» y «leche entera» en la misma lista, y son el mismo `item_id`. Pasa a
 | `term_id` | integer | FK `catalog_terms` ON DELETE RESTRICT, NULL |
 | `custom_name` | varchar(100) | NULL |
 | `quantity` | smallint | NOT NULL DEFAULT 1 |
-| `is_active` | bool | NOT NULL DEFAULT TRUE |
+| `is_bought` | bool | NOT NULL DEFAULT FALSE — el usuario lo marcó como comprado |
 
 `term_id` nulo con `custom_name` relleno es la vía de escape para lo que el catálogo no cubra («pan
 de la panadería de abajo»): se guarda, se muestra y se marca, pero no se escanea ni alimenta al

@@ -108,6 +108,82 @@ Para que el sistema devuelva como `VALIDO`, se han de comprobar que se cumplan t
 
 - CU-02 Inicio de sesión
 
+## RN-70 Retención y borrado de datos
+
+Reglas sobre qué se elimina, qué se conserva y en qué condiciones, cuando desaparece un usuario o
+un dato suyo. La tensión que resuelven es constante en el sistema: el recomendador por
+co-ocurrencia y la biblioteca compartida de planos necesitan datos que sobrevivan a quien los
+creó, y el usuario tiene derecho a que sus datos personales desaparezcan.
+
+### 70.1 Anonimización como mínimo exigible
+
+**ID**: RN-70.1
+**Nombre**: Anonimización como mínimo exigible.
+**Categoría**: Retención y borrado de datos.
+**Descripción**: Cuando haya que eliminar un dato de un usuario y ese dato no pueda eliminarse sin destruir información que el sistema necesita conservar, se destruye el vínculo con la persona en lugar del dato. La anonimización es el mínimo exigible, no una alternativa cómoda al borrado.
+
+**Condiciones de validación**:
+
+1. El dato está asociado a un usuario cuya información hay que eliminar.
+2. Eliminar el dato destruiría información que el sistema necesita conservar para una funcionalidad ya especificada.
+
+**Acciones del sistema (salidas)**:
+
+- Si se cumplen 1 y 2, el sistema pone a NULL toda referencia al usuario en ese dato y vacía los campos de texto libre del mismo que puedan contener datos personales.
+- Si no se cumple 2, el dato se elimina físicamente.
+- El sistema no conserva ninguna clave, token ni tabla auxiliar que permita reconstruir el vínculo. Sustituir el identificador del usuario por un seudónimo estable **no** cumple esta regla: un identificador seudonimizado sigue siendo un dato personal.
+
+**Trazabilidad**:
+
+- CU-05 Borrado de cuenta.
+
+### 70.2 Borrado de cuenta
+
+**ID**: RN-70.2
+**Nombre**: Borrado de cuenta.
+**Categoría**: Retención y borrado de datos.
+**Descripción**: El borrado de una cuenta elimina los datos personales y de perfil del usuario y anonimiza, según [RN-70.1](#701-anonimización-como-mínimo-exigible), aquellos de sus datos que el sistema necesita conservar.
+
+**Condiciones de validación**:
+
+1. Se eliminan físicamente, por ser datos personales sin uso estadístico: la entrada de `users`, sus refresh tokens, sus suscripciones a puntos de venta, las referencias de los planos que tuviera guardados en [Tu Biblioteca] y sus upvotes.
+2. Se anonimizan poniendo a NULL la referencia al autor: las listas de la compra de las que era autor y los planos de los que era propietario.
+3. A las listas de la compra del usuario se les aplica antes el umbral de [RN-70.3](#703-desactivación-de-una-lista-de-la-compra): las que no aportan nada al recomendador se eliminan en lugar de anonimizarse.
+
+**Acciones del sistema (salidas)**:
+
+- El upvote se elimina y no se anonimiza porque es una opinión atribuida a una persona: sin autor no se puede garantizar que un par plano-POI no acumule votos de la misma cuenta. La valoración de los pares afectados baja en consecuencia, y es el comportamiento correcto.
+- El plano se anonimiza y no se elimina porque otros usuarios pueden tenerlo importado en su biblioteca. Un plano con `owner_id` NULL no lo puede modificar nadie.
+- La operación es atómica: un borrado parcial dejaría datos personales huérfanos. Si falla cualquier paso no se aplica ninguno y el error se devuelve según [EC-50.1](/docs/CODING_STANDARDS.md).
+- Al eliminarse los refresh tokens la sesión queda cerrada. Un JWT de acceso ya emitido sigue siendo válido hasta caducar, límite conocido y asumido del diseño de sesión.
+
+**Trazabilidad**:
+
+- CU-05 Borrado de cuenta.
+
+### 70.3 Desactivación de una lista de la compra
+
+**ID**: RN-70.3
+**Nombre**: Desactivación de una lista de la compra.
+**Categoría**: Retención y borrado de datos.
+**Descripción**: Cuando el usuario borra una lista de la compra desde la interfaz, la lista se conserva desactivada si aporta datos al recomendador por co-ocurrencia y se elimina físicamente si no aporta nada.
+
+**Condiciones de validación**:
+
+1. La lista tiene dos o más items con `is_bought` = TRUE.
+
+**Acciones del sistema (salidas)**:
+
+- Si se cumple 1, el sistema actualiza `is_active` a FALSE y `deactivation_date` a la fecha actual. La lista deja de ser accesible para el usuario y sigue contando para el recomendador.
+- Si no se cumple 1, el sistema elimina la lista y sus items físicamente. Con menos de dos productos comprados no se forma ninguna pareja —una lista de *n* productos aporta *n*(*n*−1)/2 parejas, y con *n* < 2 son cero—, así que conservarla solo ocuparía espacio.
+- El umbral cuenta productos **comprados**, no productos listados: la co-ocurrencia que interesa es la de lo que se compró junto, no la de lo que se apuntó junto.
+- En ambos casos la acción es irreversible desde la interfaz: el usuario no puede recuperar una lista borrada.
+
+**Trazabilidad**:
+
+- CU de borrado de una lista de la compra, pendiente de especificar.
+- CU-05 Borrado de cuenta, que aplica el mismo umbral a través de [RN-70.2](#702-borrado-de-cuenta).
+
 ## RN-SEG
 
 ### RN-SEG-01 Hashing de contraseñas

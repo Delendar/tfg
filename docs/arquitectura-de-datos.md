@@ -71,14 +71,14 @@ Datos a guardar sobre el plano:
 | Nombre de atributo  | Tipo de dato  | Tipo de clave | Constraints |
 | ------------------- | ------------- | ------------- | ----------- |
 | `layout_id`         | SERIAL        | Primary Key   |             |
-| `owner_id`          | integer       | FK users table| NOT NULL    |
+| `owner_id`          | integer       | FK users table| NULL        |
 | `layout`            | JSONB         |               |             |
 | `creation_date`     | timestamp +TZ |               | NOT NULL    |
 | `update_date`       | timestamp +TZ |               |             |
 | `is_active`         | bool          |               | NOT NULL    |
 
 1. `layout_id`. Tipo de dato: serial. Identificador numérico. (PK)
-2. `owner_id` Tipo de dato: int. Propietario. Usuario creador del plano y el único que puede modificarlo (single value, non-nullable). FK a [users](#usuario)
+2. `owner_id` Tipo de dato: int. Propietario. Usuario creador del plano y el único que puede modificarlo. FK a [users](#usuario) con `ON DELETE SET NULL`. Admite NULL porque al borrarse una cuenta el plano se anonimiza en vez de eliminarse: otros usuarios pueden tenerlo importado en su biblioteca y perderían el plano. Un plano con `owner_id` NULL no lo puede modificar nadie. Ver [RN-70.2](/docs/logica-de-negocio.md#rn-70-retención-y-borrado-de-datos).
 3. `layout`. Tipo de dato: JSONB. El propio plano en formato de texto almacenado en binario. Este tipo de dato permite un almacenamiento más eficiente en disco, mayor velocidad a la hora de recuperarlo de base de datos y a futuro permite la indexación de campos dentro del mismo JSON si fuera necesario.
 4. `creation_date`. Tipo de dato: timestamp with time zone. Fecha de creación. Creación de la entrada en la base de datos con la que poder liberar espacio en caso de que sea un plano inactivo (`is_active`=FALSE) y la fecha de creación sea de hace más de un día.
 5. `update_date`. Tipo de dato: timestamp with time zone. Fecha de la última actualización.
@@ -134,7 +134,7 @@ Tabla [upvotes] de principal uso lectura ya que es más probable que no se reali
 Datos a guardar:
 
 1. `poi_layout_id`. Tipo de dato: int. PK. FK a [poi_layouts](#point-of-interest-layouts) Identificador que relacciona un layout con su POI.
-2. `user_id`. Tipo de dato: int. PK. FK a [`users`](#usuario) Identificador que indica qué usuario ya ha hecho upvote.
+2. `user_id`. Tipo de dato: int. PK. FK a [`users`](#usuario) con `ON DELETE CASCADE`. Identificador que indica qué usuario ya ha hecho upvote. A diferencia de las listas y los planos, el upvote se elimina con la cuenta: es una opinión atribuida a una persona, no un dato agregado que se pueda conservar sin autor. La valoración del par plano-POI baja en consecuencia. Ver [RN-70.2](/docs/logica-de-negocio.md#rn-70-retención-y-borrado-de-datos).
 
 Queries útiles más allá de los básicos CRUD:
 Query 1 - Mirar si existe una entrada para un `user_id` y `poi_layout_id`.
@@ -166,8 +166,8 @@ Lista para guardar las listas de la compra de los ususarios
 Datos a guardar:
 
 1. `list_id`. Tipo de dato: serial. PK Identificador único
-2. `user_id`. Tipo de dato: int. FK a [user](#usuario)
-3. `is_active`. Tipo de dato: bool. Para indicar si la lista sigue siendo accessible por el usuario para ser recuperada o ha sido eliminada. DEFAULT A TRUE No se eliminará para mentener información para el sistema de recomendaciones.
+2. `user_id`. Tipo de dato: int. FK a [user](#usuario) con `ON DELETE SET NULL`. Admite NULL porque al borrarse una cuenta la lista se anonimiza en vez de eliminarse, para no perder el corpus del recomendador. Una lista con `user_id` NULL deja de ser accesible sin tocar ninguna consulta: toda consulta de usuario filtra por `user_id` = <id> y en SQL nada es igual a NULL. Ver [RN-70.2](/docs/logica-de-negocio.md#rn-70-retención-y-borrado-de-datos).
+3. `is_active`. Tipo de dato: bool. Para indicar si la lista sigue siendo accessible por el usuario para ser recuperada o ha sido eliminada. DEFAULT A TRUE No se eliminará para mentener información para el sistema de recomendaciones. La desactivación solo se aplica a las listas que aportan algo al recomendador —dos o más productos comprados—; las demás se eliminan físicamente al borrarlas el usuario. Ver [RN-70.3](/docs/logica-de-negocio.md#rn-70-retención-y-borrado-de-datos).
 4. `creation_date`. Tipo de dato: timestamp with time zone.Fecha de creación de la lista
 5. `deactivation_date`. Tipo de dato: timestamp with time zone.Fecha en la que la lista ha dejado de estar activa (se actualiza `is_active` a FALSE) y por ende inaccesible para el usuario, es decir, la ha borrado.
 6. `num_items`. Tipo de dato: smallint(int2). Numero de items en la lista para saber si se pueden añadir más o no. Un límite alto pero que no permita meter infinitos productos. i.e. 100 items.
@@ -182,16 +182,20 @@ Lista para guardar los productos de cada item de una lista de la compra
 
 Datos a guardar:
 
-1. `list_id`. Tipo de dato: serial. PK, FK a [shopping_list](#listas-de-la-compra)
+1. `list_id`. Tipo de dato: serial. PK, FK a [shopping_list](#listas-de-la-compra) con `ON DELETE CASCADE`, para que los items acompañen a la lista cuando esta se elimina físicamente ([RN-70.3](/docs/logica-de-negocio.md#rn-70-retención-y-borrado-de-datos)).
 2. `item_id`. Tipo de dato: serial. PK, FK a [catalog_item](#normalización-de-productos)
 3. `quantity`. Tipo de dato: smallint(int2). Cantidad del ítem. DEFAULT VALUE 1, not-null constraint. En la lógica de negocio a la hora de registrar productos en una lista de la compra se especificará que pueda entrar por parámetro el número de cantidades, si no se indica entonces se añadirá con valor default a 1.
-4. `is_active`. Tipo de dato: bool. Indica si el objeto de la lista ya ha sido marcado por el usuario para ser comprado. Al las listas de la comprar ser items por checklists así se puede saber cuando ha marcado un producto y cuando no. DEFAULT A TRUE
+4. `is_bought`. Tipo de dato: bool. Indica si el usuario ya ha marcado el producto como comprado. La lista de la compra se presenta como una lista de casillas: sin marcar es `is_bought`=FALSE (pendiente) y marcada es `is_bought`=TRUE (comprado). NOT NULL, DEFAULT A FALSE.
+
+   Antes se llamaba `is_active` con la polaridad invertida. Se renombró porque `is_active` significa cosas distintas en tres tablas —en [shopping_list](#listas-de-la-compra) es «no borrada» y en [layouts](#planos-de-distribución) es «llegó a guardarse»— y porque aquí no describe un estado de la fila sino un hecho del mundo.
+
+   Es además el atributo que alimenta al recomendador: la co-ocurrencia se calcula sobre productos **comprados** juntos, no sobre productos listados juntos.
 
 Queries útiles:
-Query 1 - Recuperar todos los items activos de una lista. JOIN [catalog_items](#normalización-de-productos)
+Query 1 - Recuperar todos los items pendientes de una lista (`is_bought`=FALSE). JOIN [catalog_items](#normalización-de-productos)
 Datos entrantes: `list_id`
 Datos salientes, múltiples: `item_id` & [item]`name` & `quantity`
-Query 2 - Recuperar todos los items inactivos de una lista. JOIN [catalog_items](#normalización-de-productos)
+Query 2 - Recuperar todos los items comprados de una lista (`is_bought`=TRUE). JOIN [catalog_items](#normalización-de-productos)
 Datos entrantes: `list_id`
 Datos salientes, múltiples: `item_id` & [item]`name` & `quantity`
 

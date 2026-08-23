@@ -191,7 +191,11 @@ Posibles incrementos: Elaborar un sistema de blacklist de tokens con Redis en el
 
 **Post-condiciones**:
 
-- Todos los datos relacionados con el usuario quedan eliminados del almacenamiento persistente del sistema.
+- Los datos personales y de perfil del usuario quedan eliminados del almacenamiento persistente: su entrada en `users`, sus tokens de sesión, sus suscripciones a puntos de venta, las referencias de los planos que tuviera guardados en [Tu Biblioteca] y sus upvotes. Se aplica [RN-70.2](/docs/logica-de-negocio.md#rn-70-retención-y-borrado-de-datos).
+- Las listas de la compra del usuario quedan anonimizadas, no eliminadas: pierden la referencia a su autor y se conservan de forma no atribuible como material estadístico del recomendador por co-ocurrencia. Las que no aportan nada al recomendador se eliminan físicamente, según [RN-70.3](/docs/logica-de-negocio.md#rn-70-retención-y-borrado-de-datos).
+- Los planos creados por el usuario quedan anonimizados, no eliminados: pierden la referencia a su propietario y siguen disponibles para los usuarios que los tuvieran importados en su biblioteca. Nadie puede volver a modificarlos.
+- El sistema no conserva ningún dato que permita volver a relacionar al usuario borrado con las listas y los planos anonimizados.
+- De forma general, y para los datos que se añadan al sistema en el futuro, cuando el borrado de un dato del usuario no sea posible sin destruir información que el sistema necesita conservar se aplica la anonimización como requisito mínimo. Se aplica [RN-70.1](/docs/logica-de-negocio.md#rn-70-retención-y-borrado-de-datos).
 
 ### CU-06 Visualizar datos del usuario
 
