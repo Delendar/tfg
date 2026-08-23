@@ -135,3 +135,13 @@ dotnet_diagnostic.CS1591.severity = error
 generated_code = true
 dotnet_diagnostic.IDE0005.severity = none
 dotnet_diagnostic.IDE0161.severity = none
+
+# ---------------------------------------------------------------------------
+# EC-20.9 El vocabulario del dominio manda: la especificación de diseño y la
+# tabla product_attributes fijan el nombre ProductAttribute, así que no se
+# renombra. CA1711 previene que un tipo se confunda con una anotación derivada
+# de System.Attribute; esta es una entidad de EF Core que nunca se usa como
+# anotación, y el sufijo es el del dominio.
+# ---------------------------------------------------------------------------
+[Backend/src/Tfg.Domain/Catalog/ProductAttribute.cs]
+dotnet_code_quality.CA1711.allowed_suffixes = Attribute
