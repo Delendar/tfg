@@ -348,7 +348,7 @@ dotnet run --project Backend/src/Tfg.Api          # http://localhost:5058
 dotnet test
 
 # Migraciones: el proyecto de migraciones y el de arranque son distintos
-dotnet ef migrations add <Nombre> \
+dotnet ef migrations add <Nombre> -o Persistence/Migrations \
   -p Backend/src/Tfg.Infrastructure -s Backend/src/Tfg.Api
 dotnet ef database update \
   -p Backend/src/Tfg.Infrastructure -s Backend/src/Tfg.Api

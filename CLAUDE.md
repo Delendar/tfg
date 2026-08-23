@@ -10,7 +10,7 @@ por co-ocurrencia y sugerencia de recetas por IA.
 
 **Estado (agosto 2026):** el diseño está completo en `docs/` y el andamiaje de código ya está en
 git. Backend: los cuatro proyectos de Clean Architecture y los tres de test compilan sin avisos;
-existen `User`, `Argon2PasswordHasher`, `AppDbContext` y la migración `CreacionInicial` (solo la
+existen `User`, `Argon2PasswordHasher`, `AppDbContext` y la migración `InitialCreate` (solo la
 tabla `users`). Frontend: el árbol de `features/` está creado con `.gitkeep`, pero `App.tsx` sigue
 siendo la demo de Vite. Los `.gitkeep` marcan la estructura prevista: no borrarlos al rellenarla.
 Antes de implementar cualquier cosa, lee el documento de diseño correspondiente: la especificación
@@ -49,7 +49,7 @@ OpenAPI se expone solo en Development (`app.MapOpenApi()`).
 
 ```bash
 dotnet tool restore   # dotnet-ef 9.0.18, fijado en .config/dotnet-tools.json
-dotnet ef migrations add <Nombre> -p Backend/src/Tfg.Infrastructure -s Backend/src/Tfg.Api
+dotnet ef migrations add <Nombre> -o Persistence/Migrations \n  -p Backend/src/Tfg.Infrastructure -s Backend/src/Tfg.Api
 dotnet ef database update         -p Backend/src/Tfg.Infrastructure -s Backend/src/Tfg.Api
 dotnet user-secrets set "ConnectionStrings:DefaultConnection" "<...>" --project Backend/src/Tfg.Api
 ```
@@ -60,7 +60,11 @@ dotnet user-secrets set "ConnectionStrings:DefaultConnection" "<...>" --project 
 - En desarrollo, `ConnectionStrings:DefaultConnection` y `Jwt:Secret` solo existen en los
   user-secrets de `Tfg.Api`; en despliegue, variables de entorno con `__` como separador
   (`ConnectionStrings__DefaultConnection`).
-- Nombres de migración en español (`CreacionInicial`).
+- Nombres de migración en inglés y `PascalCase`, con el verbo delante (`InitialCreate`,
+  `AddLayouts`): son identificadores y les aplica EC-10.3.
+- `-o Persistence/Migrations` es obligatorio en `migrations add`. Sin él, `dotnet ef` genera en
+  `Migrations/` y el build falla: `.editorconfig` exime de IDE0005 e IDE0161 solo a la ruta
+  `Backend/src/Tfg.Infrastructure/Persistence/Migrations/*.cs`.
 - Detalle operativo (crear rol y BBDD en PostgreSQL 18, revertir migraciones, generar el script SQL
   para la memoria) en `docs/información_desarrollo.md`.
 

@@ -1188,7 +1188,7 @@ migración por tabla produciría nueve ficheros que solo tienen sentido juntos, 
 sería revisable por separado.
 
 **Ficheros:**
-- Crear (generado): `Backend/src/Tfg.Infrastructure/Persistence/Migrations/<sello>_CatalogoYPrecios.cs`
+- Crear (generado): `Backend/src/Tfg.Infrastructure/Persistence/Migrations/<sello>_AddCatalogAndPricing.cs`
 - Modificar (generado): `Backend/src/Tfg.Infrastructure/Persistence/Migrations/AppDbContextModelSnapshot.cs`
 
 **Interfaces:**
@@ -1204,11 +1204,21 @@ dotnet tool restore
 - [ ] **Paso 2: Generar la migración**
 
 ```bash
-dotnet ef migrations add CatalogoYPrecios -p Backend/src/Tfg.Infrastructure -s Backend/src/Tfg.Api
+dotnet ef migrations add AddCatalogAndPricing -o Persistence/Migrations \
+  -p Backend/src/Tfg.Infrastructure -s Backend/src/Tfg.Api
 ```
 
-`-p` es donde viven las migraciones y `-s` es de dónde se lee la configuración. Ambos son
-obligatorios: sin `-s` no se leen los *user-secrets* y falla con «Falta la cadena de conexión».
+Los tres parámetros son obligatorios:
+
+- `-p` es donde viven las migraciones y `-s` de dónde se lee la configuración. Sin `-s` no se
+  leen los *user-secrets* y falla con «Falta la cadena de conexión».
+- `-o` es la ruta de salida. Sin él, `dotnet ef` genera en `Migrations/` y **el build falla**:
+  `.editorconfig` exime de IDE0005 e IDE0161 solo a la ruta
+  `Backend/src/Tfg.Infrastructure/Persistence/Migrations/*.cs`, y con `TreatWarningsAsErrors`
+  un aviso de estilo es un error de compilación.
+
+El nombre va en inglés y en `PascalCase` con el verbo delante, como cualquier otro identificador
+(EC-10.3).
 
 - [ ] **Paso 3: Revisar el SQL generado**
 
@@ -1271,7 +1281,7 @@ columnas `attributes` con tipo `jsonb`.
 
 ```bash
 git add Backend/src/Tfg.Infrastructure/Persistence/Migrations
-git commit -m "Migración CatalogoYPrecios: nueve tablas del catálogo y los precios"
+git commit -m "Migración AddCatalogAndPricing: nueve tablas del catálogo y los precios"
 ```
 
 ---

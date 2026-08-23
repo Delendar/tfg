@@ -157,7 +157,7 @@ son distintos:
   conexión → `Tfg.Api`.
 
 Al ejecutarlo por primera vez sobre la base de datos vacía, el `Up()` de
-`CreacionInicial` crea la tabla `users` con sus dos índices únicos (`ix_users_email`,
+`InitialCreate` crea la tabla `users` con sus dos índices únicos (`ix_users_email`,
 `ix_users_username`), y EF crea además la tabla `__EFMigrationsHistory`, donde registra
 qué migraciones se han aplicado. Gracias a ese registro el comando es idempotente:
 volver a lanzarlo no repite nada, solo aplica lo pendiente.
@@ -169,7 +169,7 @@ Comandos relacionados:
 dotnet ef migrations list -p Backend/src/Tfg.Infrastructure -s Backend/src/Tfg.Api
 
 # Crear una migración nueva tras modificar entidades o configuraciones
-dotnet ef migrations add <Nombre> -p Backend/src/Tfg.Infrastructure -s Backend/src/Tfg.Api
+dotnet ef migrations add <Nombre> -o Persistence/Migrations \n  -p Backend/src/Tfg.Infrastructure -s Backend/src/Tfg.Api
 
 # Revertir hasta una migración anterior (ejecuta los Down() necesarios)
 dotnet ef database update <NombreMigracionAnterior> -p Backend/src/Tfg.Infrastructure -s Backend/src/Tfg.Api
@@ -206,8 +206,8 @@ entre sí. Aplicar migraciones es un paso explícito de despliegue.
 
 | Fichero | Función |
 | --- | --- |
-| `20260810192638_CreacionInicial.cs` | El cambio en sí: `Up()` crea `users` y los dos índices únicos, `Down()` los elimina. Escrito contra `MigrationBuilder`, que es agnóstico del proveedor, no en SQL. |
-| `20260810192638_CreacionInicial.Designer.cs` | Instantánea congelada del modelo tal y como estaba en el momento de esta migración. |
+| `20260823193947_InitialCreate.cs` | El cambio en sí: `Up()` crea `users` y los dos índices únicos, `Down()` los elimina. Escrito contra `MigrationBuilder`, que es agnóstico del proveedor, no en SQL. |
+| `20260823193947_InitialCreate.Designer.cs` | Instantánea congelada del modelo tal y como estaba en el momento de esta migración. |
 | `AppDbContextModelSnapshot.cs` | Instantánea del modelo actual. |
 
 El tercero es el mecanismo que hace que todo esto funcione: cuando se añada la entidad
@@ -269,7 +269,7 @@ desincronización descrito en §5.
 
 No es el traslado de datos de una base de datos a otra. Una migración lleva **una misma base
 de datos de una versión de esquema a la siguiente**, en el sitio: `tfg` pasó de vacía a la
-versión `20260810192638_CreacionInicial` sin cambiar de servidor, de nombre ni de contenido.
+versión `20260823193947_InitialCreate` sin cambiar de servidor, de nombre ni de contenido.
 Lo que cambia es su forma.
 
 El eje es el tiempo, no el espacio. Donde sí intervienen varias bases de datos es al desplegar:
@@ -316,7 +316,7 @@ comparación para el siguiente diff.
 ### Una migración aplicada es inmutable
 
 La identidad de una migración es la cadena completa que guarda
-`__EFMigrationsHistory.migration_id`: fecha, hora y nombre — `20260810192638_CreacionInicial`.
+`__EFMigrationsHistory.migration_id`: fecha, hora y nombre — `20260823193947_InitialCreate`.
 Tres sitios tienen que coincidir con ella: el nombre de los dos ficheros, el nombre de la
 clase parcial en ambos, y el atributo `[Migration("…")]` del `.Designer.cs`.
 
@@ -327,7 +327,7 @@ exige por tanto un cuarto paso manual en **cada** base de datos que ya la tenga 
 ```sql
 UPDATE "__EFMigrationsHistory"
 SET migration_id = '20260810192638_InitialCreate'
-WHERE migration_id = '20260810192638_CreacionInicial';
+WHERE migration_id = '20260823193947_InitialCreate';
 ```
 
 El prefijo de fecha y hora se conserva intacto: es lo que fija el orden de ejecución.

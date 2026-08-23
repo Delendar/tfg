@@ -11,8 +11,8 @@ using Tfg.Infrastructure.Persistence;
 namespace Tfg.Infrastructure.Persistence.Migrations
 {
     [DbContext(typeof(AppDbContext))]
-    [Migration("20260810192638_CreacionInicial")]
-    partial class CreacionInicial
+    [Migration("20260823193947_InitialCreate")]
+    partial class InitialCreate
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
