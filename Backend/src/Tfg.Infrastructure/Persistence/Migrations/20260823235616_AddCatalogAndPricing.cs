@@ -255,7 +255,7 @@ namespace Tfg.Infrastructure.Persistence.Migrations
                 unique: true);
 
             migrationBuilder.CreateIndex(
-                name: "ix_catalog_terms_label1",
+                name: "ix_catalog_terms_label_trgm",
                 table: "catalog_terms",
                 column: "label")
                 .Annotation("Npgsql:IndexMethod", "gin")

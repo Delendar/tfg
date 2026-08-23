@@ -13,7 +13,7 @@ using Tfg.Infrastructure.Persistence;
 namespace Tfg.Infrastructure.Persistence.Migrations
 {
     [DbContext(typeof(AppDbContext))]
-    [Migration("20260823233933_AddCatalogAndPricing")]
+    [Migration("20260823235616_AddCatalogAndPricing")]
     partial class AddCatalogAndPricing
     {
         /// <inheritdoc />
@@ -89,7 +89,7 @@ namespace Tfg.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_catalog_terms_label");
 
                     b.HasIndex(new[] { "Label" }, "ix_catalog_terms_label_trgm")
-                        .HasDatabaseName("ix_catalog_terms_label1");
+                        .HasDatabaseName("ix_catalog_terms_label_trgm");
 
                     NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex(new[] { "Label" }, "ix_catalog_terms_label_trgm"), "gin");
                     NpgsqlIndexBuilderExtensions.HasOperators(b.HasIndex(new[] { "Label" }, "ix_catalog_terms_label_trgm"), new[] { "gin_trgm_ops" });

@@ -38,10 +38,14 @@ public class CatalogTermConfiguration : IEntityTypeConfiguration<CatalogTerm>
         // cientos de filas el planificador no lo elegirá, pero es la única
         // consulta en camino interactivo y la tabla que más puede crecer.
         //
-        // La sobrecarga con nombre es obligatoria aquí: HasIndex(x => x.Label)
-        // sin nombre devolvería el índice único de la línea de arriba y lo
-        // convertiría en GIN, en vez de crear un segundo índice.
+        // Los dos nombres hacen falta y no son lo mismo. El de HasIndex es el
+        // nombre en el MODELO de EF Core: sin él, HasIndex(x => x.Label)
+        // resolvería al índice único ya declarado sobre Label y lo convertiría
+        // en GIN, perdiendo la unicidad. El de HasDatabaseName es el nombre del
+        // índice EN PostgreSQL: sin él, la convención lo autogenera y, al chocar
+        // con el del índice único, sale «ix_catalog_terms_label1».
         builder.HasIndex(t => t.Label, "ix_catalog_terms_label_trgm")
+            .HasDatabaseName("ix_catalog_terms_label_trgm")
             .HasMethod("gin")
             .HasOperators("gin_trgm_ops");
     }

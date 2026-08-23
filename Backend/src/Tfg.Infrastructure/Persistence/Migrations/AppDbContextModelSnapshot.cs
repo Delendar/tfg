@@ -86,7 +86,7 @@ namespace Tfg.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_catalog_terms_label");
 
                     b.HasIndex(new[] { "Label" }, "ix_catalog_terms_label_trgm")
-                        .HasDatabaseName("ix_catalog_terms_label1");
+                        .HasDatabaseName("ix_catalog_terms_label_trgm");
 
                     NpgsqlIndexBuilderExtensions.HasMethod(b.HasIndex(new[] { "Label" }, "ix_catalog_terms_label_trgm"), "gin");
                     NpgsqlIndexBuilderExtensions.HasOperators(b.HasIndex(new[] { "Label" }, "ix_catalog_terms_label_trgm"), new[] { "gin_trgm_ops" });
