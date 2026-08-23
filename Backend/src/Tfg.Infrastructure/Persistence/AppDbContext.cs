@@ -1,6 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using Tfg.Application.Common.Interfaces;
 using Tfg.Domain.Catalog;
+using Tfg.Domain.PointsOfSale;
+using Tfg.Domain.Pricing;
 using Tfg.Domain.Users;
 
 namespace Tfg.Infrastructure.Persistence;
@@ -26,6 +28,18 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
 
     /// <summary>Tabla <c>product_attributes</c>: el vocabulario de atributos.</summary>
     public DbSet<ProductAttribute> ProductAttributes => Set<ProductAttribute>();
+
+    /// <summary>Tabla <c>sites</c>: puntos de venta con catálogo en línea.</summary>
+    public DbSet<Site> Sites => Set<Site>();
+
+    /// <summary>Tabla <c>user_sites</c>: suscripciones de usuario a sitios.</summary>
+    public DbSet<UserSite> UserSites => Set<UserSite>();
+
+    /// <summary>Tabla <c>site_products</c>: las ofertas de cada sitio.</summary>
+    public DbSet<SiteProduct> SiteProducts => Set<SiteProduct>();
+
+    /// <summary>Tabla <c>prices</c>: histórico append-only de precios.</summary>
+    public DbSet<Price> Prices => Set<Price>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
