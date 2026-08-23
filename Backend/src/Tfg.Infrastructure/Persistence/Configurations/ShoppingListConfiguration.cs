@@ -6,13 +6,13 @@ using Tfg.Domain.Users;
 namespace Tfg.Infrastructure.Persistence.Configurations;
 
 /// <summary>
-/// Correspondencia de <see cref="ShoppingList"/> con la tabla <c>shopping_list</c>.
+/// Correspondencia de <see cref="ShoppingList"/> con la tabla <c>shopping_lists</c>.
 /// </summary>
 public class ShoppingListConfiguration : IEntityTypeConfiguration<ShoppingList>
 {
     public void Configure(EntityTypeBuilder<ShoppingList> builder)
     {
-        builder.ToTable("shopping_list");
+        builder.ToTable("shopping_lists");
 
         builder.HasKey(l => l.ListId);
 

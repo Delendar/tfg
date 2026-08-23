@@ -42,10 +42,10 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     /// <summary>Tabla <c>prices</c>: histórico append-only de precios.</summary>
     public DbSet<Price> Prices => Set<Price>();
 
-    /// <summary>Tabla <c>shopping_list</c>: las listas de la compra.</summary>
+    /// <summary>Tabla <c>shopping_lists</c>: las listas de la compra.</summary>
     public DbSet<ShoppingList> ShoppingLists => Set<ShoppingList>();
 
-    /// <summary>Tabla <c>shopping_list_item</c>: los ítems de cada lista.</summary>
+    /// <summary>Tabla <c>shopping_list_items</c>: los ítems de cada lista.</summary>
     public DbSet<ShoppingListItem> ShoppingListItems => Set<ShoppingListItem>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)

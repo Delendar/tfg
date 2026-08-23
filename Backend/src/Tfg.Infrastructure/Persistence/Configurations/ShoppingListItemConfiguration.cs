@@ -7,14 +7,14 @@ namespace Tfg.Infrastructure.Persistence.Configurations;
 
 /// <summary>
 /// Correspondencia de <see cref="ShoppingListItem"/> con la tabla
-/// <c>shopping_list_item</c>.
+/// <c>shopping_list_items</c>.
 /// </summary>
 public class ShoppingListItemConfiguration : IEntityTypeConfiguration<ShoppingListItem>
 {
     public void Configure(EntityTypeBuilder<ShoppingListItem> builder)
     {
-        builder.ToTable("shopping_list_item", t => t.HasCheckConstraint(
-            "ck_shopping_list_item_term_or_custom_name",
+        builder.ToTable("shopping_list_items", t => t.HasCheckConstraint(
+            "ck_shopping_list_items_term_or_custom_name",
             "(term_id IS NULL) <> (custom_name IS NULL)"));
 
         builder.HasKey(i => i.ListItemId);

@@ -214,7 +214,7 @@ restrictivos; `grasa` y `tratamiento` relajables.
 
 ## Listas de la compra
 
-tabla [shopping_list]
+tabla [shopping_lists]
 
 Lista para guardar las listas de la compra de los ususarios
 
@@ -231,20 +231,20 @@ Por razones de velocidad de respuesta se crearan índices para los siguientes at
 
 - `user_id`, así al querer recuperar las listas de la compra del usuario será más rápido.
 
-tabla [shopping_list_item]
+tabla [shopping_list_items]
 
 Lista para guardar los productos de cada item de una lista de la compra. La clave primaria pasa a
 ser subrogada: `(list_id, item_id)` no vale porque un usuario querrá poner «leche sin lactosa» y
 «leche entera» en la misma lista, y las dos son el mismo concepto (`item_id`).
 
 1. `list_item_id`. Tipo de dato: serial. PK. Identificador único de la fila.
-2. `list_id`. Tipo de dato: int. FK a [shopping_list](#listas-de-la-compra) con `ON DELETE CASCADE`, para que los items acompañen a la lista cuando esta se elimina físicamente ([RN-70.3](/docs/logica-de-negocio.md#rn-70-retención-y-borrado-de-datos)). NOT NULL.
+2. `list_id`. Tipo de dato: int. FK a [shopping_lists](#listas-de-la-compra) con `ON DELETE CASCADE`, para que los items acompañen a la lista cuando esta se elimina físicamente ([RN-70.3](/docs/logica-de-negocio.md#rn-70-retención-y-borrado-de-datos)). NOT NULL.
 3. `term_id`. Tipo de dato: int. FK a [catalog_terms](#catálogo-normalizado-de-productos) con `ON DELETE RESTRICT`, para que un retoque del *seeder* no pueda borrar un término que alguien tiene en su lista. NULL.
 4. `custom_name`. Tipo de dato: varchar(100). Texto libre para lo que el catálogo no cubra (p. ej. «pan de la panadería de abajo»): se guarda, se muestra y se marca, pero no se escanea ni alimenta al recomendador. NULL.
 5. `quantity`. Tipo de dato: smallint(int2). Cantidad del ítem. DEFAULT VALUE 1, not-null constraint. En la lógica de negocio a la hora de registrar productos en una lista de la compra se especificará que pueda entrar por parámetro el número de cantidades, si no se indica entonces se añadirá con valor default a 1.
 6. `is_bought`. Tipo de dato: bool. Indica si el usuario ya ha marcado el producto como comprado. La lista de la compra se presenta como una lista de casillas: sin marcar es `is_bought`=FALSE (pendiente) y marcada es `is_bought`=TRUE (comprado). NOT NULL, DEFAULT A FALSE.
 
-   Antes se llamaba `is_active` con la polaridad invertida. Se renombró porque `is_active` significa cosas distintas en tres tablas —en [shopping_list](#listas-de-la-compra) es «no borrada» y en [layouts](#planos-de-distribución) es «llegó a guardarse»— y porque aquí no describe un estado de la fila sino un hecho del mundo.
+   Antes se llamaba `is_active` con la polaridad invertida. Se renombró porque `is_active` significa cosas distintas en tres tablas —en [shopping_lists](#listas-de-la-compra) es «no borrada» y en [layouts](#planos-de-distribución) es «llegó a guardarse»— y porque aquí no describe un estado de la fila sino un hecho del mundo.
 
    Es además el atributo que alimenta al recomendador: la co-ocurrencia se calcula sobre productos **comprados** juntos, no sobre productos listados juntos.
 
