@@ -146,16 +146,71 @@ Datos salientes: lista de `poi_layout_id`
 
 ## Sistema de recomendación por co-ocurrencia
 
-### Normalización de productos
+### Catálogo normalizado de productos
+
+Diseño completo, con las decisiones descartadas y sus motivos, en
+[la especificación de catálogo y escaneo de precios](/docs/superpowers/specs/2026-08-22-catalogo-y-escaneo-de-precios-design.md#modelo-de-datos).
+Cuatro tablas: los **conceptos** (`catalog_items`), sus **variantes** con atributos
+(`catalog_terms`), las **erratas y formas de escritura reales del scraping** (`catalog_term_synonyms`)
+y el **vocabulario de atributos** (`product_attributes`).
 
 tabla [catalog_items]
 
-Lista para normalizar los productos para consecuente uso estadístico en el sistema de recomendaciones. Esta tabla será solo de lectura ya que los elementos se añadirán desde el sistema, el usuario no tendrá acceso a añadir productos nuevos.
+Los conceptos del catálogo, en torno a 150 filas. Es la clave del recomendador por co-ocurrencia.
+Antes era el propio producto (`item_id` + `name` = «Leche»); ahora es el concepto del que cuelgan
+sus variantes en `catalog_terms` («Leche», no «Leche sin lactosa»). Es de solo lectura: los
+elementos se añaden desde el sistema, el usuario no tiene acceso a añadir conceptos nuevos.
 
-Datos a guardar:
+| Nombre de atributo | Tipo de dato | Tipo de clave | Constraints |
+| ------------------- | ------------ | -------------- | ----------- |
+| `item_id`           | SERIAL       | Primary Key    |             |
+| `name`               | varchar(100) |               | NOT NULL, UNIQUE |
 
-1. `item_id`. Tipo de dato: serial. Identificador único
-2. `name`. Tipo de dato: varchar(100). Nombre de producto. NOT NULL, UNIQUE.
+tabla [catalog_terms]
+
+Lo que ve el usuario en el desplegable de autocompletado, y a la vez el léxico del emparejador de
+scraping. Cada concepto tiene al menos un término «desnudo» (`label` = «Leche», `attributes`
+vacío), de modo que el autocompletado consulta una sola tabla.
+
+| Nombre de atributo | Tipo de dato | Tipo de clave           | Constraints |
+| ------------------- | ------------ | ------------------------ | ----------- |
+| `term_id`            | SERIAL       | Primary Key              |             |
+| `item_id`            | integer      | FK catalog_items table   | NOT NULL    |
+| `label`              | varchar(120) |                          | NOT NULL, UNIQUE |
+| `attributes`         | JSONB        |                          | NOT NULL, DEFAULT `'{}'` |
+
+`label` es el texto que ve el usuario, p. ej. «Leche sin lactosa». `attributes` son los atributos
+deducidos del término, en JSON, p. ej. `{"lactosa":"sin"}`.
+
+Índices:
+
+- `item_id`, para recuperar rápido todos los términos de un concepto.
+- GIN con `gin_trgm_ops` sobre `label`, para un autocompletado tolerante a erratas. Requiere la
+  extensión `pg_trgm` de PostgreSQL.
+
+tabla [catalog_term_synonyms]
+
+Las variantes de escritura reales del corpus de scraping: `s/lactosa`, `desnat.`, `0% m.g.`,
+plurales. Absorbe la suciedad de los catálogos sin ensuciar los `label` que ve el usuario en el
+desplegable.
+
+| Nombre de atributo | Tipo de dato | Tipo de clave           | Constraints |
+| ------------------- | ------------ | ------------------------ | ----------- |
+| `synonym`            | varchar(120) | Primary Key              |             |
+| `term_id`            | integer      | FK catalog_terms table   | NOT NULL    |
+
+tabla [product_attributes]
+
+El vocabulario de atributos del catálogo, cuatro filas, cargado por el mismo *seeder* que carga el
+catálogo. `is_restrictive` es lo que hace cumplir la decisión de que un atributo restrictivo (p.
+ej. «sin lactosa») es un filtro duro en el escaneo de precios y nunca se relaja, mientras que uno
+relajable (p. ej. «desnatada») sí se puede degradar. Valores iniciales: `lactosa` y `gluten`
+restrictivos; `grasa` y `tratamiento` relajables.
+
+| Nombre de atributo | Tipo de dato | Tipo de clave | Constraints |
+| ------------------- | ------------ | -------------- | ----------- |
+| `attribute_key`      | varchar(30)  | Primary Key    |             |
+| `is_restrictive`     | bool         |               | NOT NULL, DEFAULT FALSE |
 
 ## Listas de la compra
 
@@ -178,26 +233,33 @@ Por razones de velocidad de respuesta se crearan índices para los siguientes at
 
 tabla [shopping_list_item]
 
-Lista para guardar los productos de cada item de una lista de la compra
+Lista para guardar los productos de cada item de una lista de la compra. La clave primaria pasa a
+ser subrogada: `(list_id, item_id)` no vale porque un usuario querrá poner «leche sin lactosa» y
+«leche entera» en la misma lista, y las dos son el mismo concepto (`item_id`).
 
-Datos a guardar:
-
-1. `list_id`. Tipo de dato: serial. PK, FK a [shopping_list](#listas-de-la-compra) con `ON DELETE CASCADE`, para que los items acompañen a la lista cuando esta se elimina físicamente ([RN-70.3](/docs/logica-de-negocio.md#rn-70-retención-y-borrado-de-datos)).
-2. `item_id`. Tipo de dato: serial. PK, FK a [catalog_item](#normalización-de-productos)
-3. `quantity`. Tipo de dato: smallint(int2). Cantidad del ítem. DEFAULT VALUE 1, not-null constraint. En la lógica de negocio a la hora de registrar productos en una lista de la compra se especificará que pueda entrar por parámetro el número de cantidades, si no se indica entonces se añadirá con valor default a 1.
-4. `is_bought`. Tipo de dato: bool. Indica si el usuario ya ha marcado el producto como comprado. La lista de la compra se presenta como una lista de casillas: sin marcar es `is_bought`=FALSE (pendiente) y marcada es `is_bought`=TRUE (comprado). NOT NULL, DEFAULT A FALSE.
+1. `list_item_id`. Tipo de dato: serial. PK. Identificador único de la fila.
+2. `list_id`. Tipo de dato: int. FK a [shopping_list](#listas-de-la-compra) con `ON DELETE CASCADE`, para que los items acompañen a la lista cuando esta se elimina físicamente ([RN-70.3](/docs/logica-de-negocio.md#rn-70-retención-y-borrado-de-datos)). NOT NULL.
+3. `term_id`. Tipo de dato: int. FK a [catalog_terms](#catálogo-normalizado-de-productos) con `ON DELETE RESTRICT`, para que un retoque del *seeder* no pueda borrar un término que alguien tiene en su lista. NULL.
+4. `custom_name`. Tipo de dato: varchar(100). Texto libre para lo que el catálogo no cubra (p. ej. «pan de la panadería de abajo»): se guarda, se muestra y se marca, pero no se escanea ni alimenta al recomendador. NULL.
+5. `quantity`. Tipo de dato: smallint(int2). Cantidad del ítem. DEFAULT VALUE 1, not-null constraint. En la lógica de negocio a la hora de registrar productos en una lista de la compra se especificará que pueda entrar por parámetro el número de cantidades, si no se indica entonces se añadirá con valor default a 1.
+6. `is_bought`. Tipo de dato: bool. Indica si el usuario ya ha marcado el producto como comprado. La lista de la compra se presenta como una lista de casillas: sin marcar es `is_bought`=FALSE (pendiente) y marcada es `is_bought`=TRUE (comprado). NOT NULL, DEFAULT A FALSE.
 
    Antes se llamaba `is_active` con la polaridad invertida. Se renombró porque `is_active` significa cosas distintas en tres tablas —en [shopping_list](#listas-de-la-compra) es «no borrada» y en [layouts](#planos-de-distribución) es «llegó a guardarse»— y porque aquí no describe un estado de la fila sino un hecho del mundo.
 
    Es además el atributo que alimenta al recomendador: la co-ocurrencia se calcula sobre productos **comprados** juntos, no sobre productos listados juntos.
 
+`term_id` nulo con `custom_name` relleno es la vía de escape de texto libre. Un `CHECK` obliga a
+que exactamente uno de los dos esté presente en cada fila. El `item_id` (el concepto) que necesita
+el recomendador se obtiene por *join* con [catalog_terms](#catálogo-normalizado-de-productos), no
+se duplica aquí.
+
 Queries útiles:
-Query 1 - Recuperar todos los items pendientes de una lista (`is_bought`=FALSE). JOIN [catalog_items](#normalización-de-productos)
+Query 1 - Recuperar todos los items pendientes de una lista (`is_bought`=FALSE). JOIN [catalog_terms](#catálogo-normalizado-de-productos) por `term_id` cuando no es NULL.
 Datos entrantes: `list_id`
-Datos salientes, múltiples: `item_id` & [item]`name` & `quantity`
-Query 2 - Recuperar todos los items comprados de una lista (`is_bought`=TRUE). JOIN [catalog_items](#normalización-de-productos)
+Datos salientes, múltiples: `list_item_id` & `term_id` & [term]`label` & `custom_name` & `quantity`
+Query 2 - Recuperar todos los items comprados de una lista (`is_bought`=TRUE). JOIN [catalog_terms](#catálogo-normalizado-de-productos) por `term_id` cuando no es NULL.
 Datos entrantes: `list_id`
-Datos salientes, múltiples: `item_id` & [item]`name` & `quantity`
+Datos salientes, múltiples: `list_item_id` & `term_id` & [term]`label` & `custom_name` & `quantity`
 
 ## Web Scraping
 
@@ -217,28 +279,84 @@ Query 1 - Recuperar url de scraping
 Datos entrantes: `site_id` | `name` | `brand`
 Datos salientes: `catalog_url`
 
+### Suscripciones a centros de venta
+
+tabla [user_sites]
+
+Las suscripciones del usuario a puntos de venta compatibles con el escaneo de precios. Sostiene las
+acciones de «suscribirse» y «desuscribirse» del catálogo de funcionalidades, que hasta ahora no
+tenían tabla propia. El escaneo de precios de una lista solo busca ofertas en los sitios a los que
+el usuario está suscrito.
+
+| Nombre de atributo | Tipo de dato | Tipo de clave               | Constraints |
+| ------------------- | ------------ | ----------------------------- | ----------- |
+| `user_id`            | integer      | Primary Key, FK users table   | NOT NULL    |
+| `site_id`            | integer      | Primary Key, FK sites table   | NOT NULL    |
+
 ### Almacenamiento de precios
 
-tabla PRODUCT_PRICE, PRICE, PRODUCT_STATS o algo por el estilo
+Diseño completo en
+[la especificación de catálogo y escaneo de precios](/docs/superpowers/specs/2026-08-22-catalogo-y-escaneo-de-precios-design.md#modelo-de-datos).
+Dos tablas: la **oferta** de cada sitio con el dato crudo del scraping (`site_products`) y el
+**histórico de precios**, *append-only* (`prices`).
 
-Datos a guardar:
+tabla [site_products]
 
-1. `item_price_id`. Tipo de dato: serial. PK. Identificador único.
-2. `site_id`. Tipo de dato: int. FK a [sites](#centros-compatibles)
-3. `item_id`. Tipo de dato: int. FK a [items_catalog](#normalización-de-productos)
-4. `item_name`. Tipo de dato: varchar(100). Nombre del producto scrapeado.
-5. `item_brand`. Tipo de dato: varchar(50). Nombre de la marca del producto scrapeado.
-6. `price`. Tipo de dato: numeric(10,2). Precio del item a última actualización.
-7. `price_date`. Tipo de dato: timestamp with time zone. Permite ejecutar el web scraping en horarios automatizados y guardar la fecha, timestamp se compara de forma más eficiente al buscar las últimas actualizaciones de precios y es el mejor para ahorrar espacio. Fecha de la última actualización de precio.
+La oferta de un sitio para un producto, con el dato crudo del scraping intacto y el emparejamiento
+con el catálogo cuando se ha resuelto.
 
-Queries útiles:
-Query 1 - Búsqueda de precios por centro de venta y producto.
-Datos entrantes: `site_id` & `item_id`
-Datos salientes: `price` & `price_date`
+| Nombre de atributo        | Tipo de dato   | Tipo de clave                | Constraints |
+| --------------------------- | -------------- | ------------------------------ | ----------- |
+| `site_product_id`           | SERIAL         | Primary Key                    |             |
+| `site_id`                   | integer        | FK sites table                 | NOT NULL    |
+| `item_id`                   | integer        | FK catalog_items table         | NULL        |
+| `raw_name`                  | varchar(200)   |                                 | NOT NULL    |
+| `brand`                     | varchar(80)    |                                 | NULL        |
+| `attributes`                | JSONB          |                                 | NOT NULL, DEFAULT `'{}'` |
+| `net_content`                | numeric(8,3)   |                                 | NULL        |
+| `unit`                       | varchar(5)     |                                 | NULL        |
+| `gtin`                       | varchar(14)    |                                 | NULL        |
+| `url`                        | varchar(500)   |                                 | NULL        |
+| `external_id`                | varchar(100)   |                                 | NULL        |
+| `match_status`               | smallint       |                                 | NOT NULL    |
+| `last_seen_at`               | timestamp +TZ  |                                 | NOT NULL    |
+| `current_price`              | numeric(10,2)  |                                 | NULL        |
+| `current_price_per_unit`     | numeric(10,4)  |                                 | NULL        |
 
-#### Dudas
+1. `raw_name`. Literal del nombre del producto tal como aparece en el catálogo del sitio.
+2. `brand`. Marca del producto scrapeado, cuando el sitio la publica por separado.
+3. `attributes`. Atributos extraídos de `raw_name` por el emparejador, en el mismo formato JSON que [catalog_terms](#catálogo-normalizado-de-productos).
+4. `unit`. Unidad del formato del producto: `l`, `ml`, `g`, `kg` o `ud`.
+5. `gtin`. Se guarda aunque hoy no se use: es lo que permitiría retomar en el futuro la identidad del producto entre supermercados.
+6. `external_id`. Identificador del producto en el sitio de origen, cuando lo publica.
+7. `match_status`. 0 pendiente de emparejar, 1 emparejado con un concepto del catálogo.
+8. `current_price` y `current_price_per_unit`. Desnormalización del precio vigente, que el scraper actualiza en cada pasada. Sin ella, cada escaneo tendría que buscar el último precio de cada oferta en el histórico, que es la parte cara de la consulta.
 
-Mejor no eliminar los registros o actualizar los registros sino crear nuevos para poder tener una mejor base para estadísticas y muestreo de datos en un futuro?
+Índices:
+
+- `(site_id, external_id)` UNIQUE parcial, para reencontrar la fila en cada pasada de scraping sin duplicarla.
+- `(item_id) WHERE match_status = 1`, que es por donde entra el escaneo de precios.
+- GIN sobre `attributes`, para el filtro `attributes @> restrictivos` del escaneo. Se declara con `HasMethod("gin")` en la configuración fluida de EF Core, no a mano en la migración, o se pierde en la siguiente regeneración.
+
+tabla [prices]
+
+Histórico puro de precios, *append-only*. El camino de lectura no lo toca nunca: lee siempre de
+`current_price` en [site_products](#almacenamiento-de-precios). Se inserta solo cuando el precio
+cambia respecto al último, así la tabla es una función escalonada en vez de una copia diaria del
+catálogo entero: se mantiene pequeña y sigue siendo histórico completo.
+
+| Nombre de atributo | Tipo de dato   | Tipo de clave                    | Constraints |
+| ------------------- | -------------- | ----------------------------------- | ----------- |
+| `price_id`           | SERIAL         | Primary Key                         |             |
+| `site_product_id`    | integer        | FK site_products table              | NOT NULL    |
+| `price`              | numeric(10,2)  |                                     | NOT NULL    |
+| `price_per_unit`     | numeric(10,4)  |                                     | NULL        |
+| `scraped_at`         | timestamp +TZ  |                                     | NOT NULL    |
+
+`price_per_unit` es el precio en €/l o €/kg; nulo si no se conoce el formato del producto.
+
+Índice `(site_product_id, scraped_at DESC)`, para recuperar el histórico de precios de una oferta
+ordenado por fecha y el último precio insertado con el que comparar en cada pasada de scraping.
 
 ## Estructura de datos del plano en formato de texto
 

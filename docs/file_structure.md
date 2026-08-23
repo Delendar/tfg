@@ -210,6 +210,7 @@ Backend/
 │   ├── Tfg.Domain/                 # Sin dependencias de otros proyectos ni de EF Core
 │   │   ├── Common/                 # Tipos base, errores de dominio
 │   │   ├── Users/                  # User, UserRules (RN-10, RN-20)
+│   │   ├── Catalog/                # CatalogItem, CatalogTerm, ProductAttribute (RN-50)
 │   │   ├── Layouts/                # Layout, LayoutCell, SectionType — invariantes del plano
 │   │   ├── ShoppingLists/
 │   │   ├── PointsOfSale/
