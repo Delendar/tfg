@@ -19,8 +19,11 @@ public class CatalogTermConfiguration : IEntityTypeConfiguration<CatalogTerm>
             .HasMaxLength(120)
             .IsRequired();
 
+        // NOT NULL DEFAULT '{}' según arquitectura-de-datos.md: el DEFAULT
+        // protege las inserciones en SQL crudo, que no pasan por EF Core.
         builder.Property(t => t.Attributes)
             .HasColumnType("jsonb")
+            .HasDefaultValueSql("'{}'")
             .IsRequired();
 
         builder.HasOne<CatalogItem>()
