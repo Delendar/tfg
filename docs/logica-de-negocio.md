@@ -177,7 +177,8 @@ creó, y el usuario tiene derecho a que sus datos personales desaparezcan.
 - Si se cumple 1, el sistema actualiza `is_active` a FALSE y `deactivation_date` a la fecha actual. La lista deja de ser accesible para el usuario y sigue contando para el recomendador.
 - Si no se cumple 1, el sistema elimina la lista y sus items físicamente. Con menos de dos productos comprados no se forma ninguna pareja —una lista de *n* productos aporta *n*(*n*−1)/2 parejas, y con *n* < 2 son cero—, así que conservarla solo ocuparía espacio.
 - El umbral cuenta productos **comprados**, no productos listados: la co-ocurrencia que interesa es la de lo que se compró junto, no la de lo que se apuntó junto.
-- En ambos casos la acción es irreversible desde la interfaz: el usuario no puede recuperar una lista borrada.
+- Los items no comprados de una lista desactivada **no se purgan**. La lista se conserva tal como el usuario la dejó, lo que mantiene abierta la posibilidad de ofrecer más adelante su recuperación dentro de un plazo, apoyada en `creation_date` y `deactivation_date`.
+- En ambos casos la acción es irreversible desde la interfaz mientras no exista esa recuperación: el usuario no puede recuperar una lista borrada.
 
 **Trazabilidad**:
 

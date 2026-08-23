@@ -320,7 +320,11 @@ El caso de uso recibe `list_id` y el usuario autenticado, y busca sobre los siti
 tiene suscritos en `user_sites`. Sin suscripciones activas no se ejecuta: devuelve error de
 negocio, no una lista vacía, porque la acción que le toca al usuario es distinta en cada caso.
 
-La salida es, por cada ítem de la lista, uno de tres estados:
+Se escanean **solo los ítems pendientes** (`is_bought` = FALSE). Buscar el precio más barato de
+algo que el usuario ya ha comprado no le sirve para nada, y en una lista a medio comprar sería la
+mayor parte del trabajo.
+
+La salida es, por cada ítem pendiente de la lista, uno de tres estados:
 
 | Estado | Cuándo | Qué lleva |
 |---|---|---|
@@ -474,6 +478,43 @@ es justamente lo que lo hace buena clave.
 Hay una condición que depende de decisiones todavía abiertas: si al eliminar una lista de la compra
 se borran físicamente sus filas de `shopping_list_item`, desaparece el corpus del que sale la
 matriz. Se decide al especificar los casos de uso de listas, antes que cualquier recomendador.
+
+### Recuperación de listas desactivadas
+
+`shopping_list` ya guarda `creation_date` y `deactivation_date`, y RN-70.3 conserva la lista
+entera, incluidos los productos que quedaron sin comprar. Una papelera con plazo —«recuperar las
+listas borradas en los últimos N días»— no necesitaría por tanto ninguna columna nueva. El plazo se
+deja deliberadamente sin fijar: es una decisión de producto, no de diseño de datos.
+
+Hay una asimetría que habría que resolver antes de ofrecerla: las listas con menos de dos productos
+comprados se eliminan físicamente y **no serían recuperables**, mientras que el resto sí. Es
+defendible —son listas de las que apenas se llegó a comprar nada— pero tiene que ser una decisión
+consciente, no una sorpresa para quien intente recuperar una.
+
+### Escaneo completo de una lista
+
+El escaneo ignora los ítems ya comprados. Ofrecer al usuario la opción de forzar un escaneo
+completo, incluyéndolos, es un parámetro booleano del caso de uso: omite el filtro `is_bought` =
+FALSE y no toca ni el esquema ni la consulta.
+
+### Seguimiento del precio entre escaneos
+
+Guardar en cada ítem de la lista el resultado del último escaneo —precio más barato, sitio ganador
+y fecha— permitiría que el segundo escaneo no dijese solo «1,29 € en Gadis», sino «1,29 € en Gadis,
+ha bajado 0,10 € desde el 12 de agosto» o «ahora el más barato es Carrefour». Son unas pocas
+columnas en `shopping_list_item`.
+
+Dos cosas que hay que tener presentes el día que se aborde:
+
+- **Hay que guardar también el `site_product_id`, no solo el precio.** Si entre un escaneo y otro
+  gana un producto distinto, comparar los dos precios a secas anuncia una bajada que no ha
+  existido: lo que ha cambiado es el producto, no su precio. Con el identificador guardado se
+  pueden distinguir los dos mensajes, que para el usuario significan cosas diferentes.
+- **Convierte el escaneo en una operación de escritura.** Hoy es una consulta pura; pasaría a
+  modificar la lista, con lo que eso arrastra para el manejador y para el control de acceso.
+
+No sustituye a `prices`, que es el histórico objetivo por producto y sitio. Esto es otra cosa: lo
+que vio *este* usuario la última vez que escaneó *esta* lista.
 
 ### Índice GIN sobre `catalog_terms.attributes`
 
