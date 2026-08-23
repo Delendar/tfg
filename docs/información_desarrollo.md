@@ -373,6 +373,85 @@ Durante la fase de modelado no se genera una migración por tabla: se escriben t
 entidades y configuraciones, se genera una vez, se revisa el SQL con `migrations script` y se
 corrige con `migrations remove` mientras no esté aplicada.
 
+## Clean Architecture en el backend
+
+### Clean Architecture
+
+Forma de organizar el código en capas concéntricas con una única regla: las dependencias apuntan
+siempre hacia dentro. Aquí las capas son cuatro proyectos de .NET, y separarlas en proyectos en
+lugar de en carpetas hace que la regla la imponga el compilador y no la disciplina.
+
+```text
+Tfg.Api ──────────► Tfg.Application ──────────► Tfg.Domain
+Tfg.Infrastructure ─► Tfg.Application
+```
+
+- `Tfg.Domain`: entidades y reglas de negocio (`RN-NN`). Su `.csproj` no referencia nada, ni
+  siquiera un paquete de NuGet.
+- `Tfg.Application`: un directorio por caso de uso (`CU-NN`) y los puertos hacia el exterior.
+- `Tfg.Infrastructure`: EF Core, scraping, Maps, IA, JWT.
+- `Tfg.Api`: controladores y *composition root*. Referencia a `Infrastructure` únicamente para
+  registrar servicios en el arranque.
+
+Lo que la arquitectura exige es la dirección de las flechas, no un catálogo de patrones. No pide
+repositorios, ni MediatR, ni DDD táctico: los tutoriales que los enseñan juntos mezclan la regla
+con una forma concreta de cumplirla.
+
+Tratado formalmente en `stack_tech.md` y en `file_structure.md`.
+
+### Inversión de dependencias
+
+El mecanismo con el que una capa interior usa algo de una capa exterior sin depender de ella: la
+interior **declara la interfaz** y la exterior la implementa. Se llama inversión porque la
+dependencia de compilación queda al revés que el flujo de ejecución.
+
+```text
+Tfg.Application/Common/Interfaces/IPasswordHasher.cs   ← declara el puerto
+Tfg.Infrastructure/Identity/Argon2PasswordHasher.cs    ← lo implementa
+Tfg.Infrastructure/DependencyInjection.cs              ← ata los dos en el arranque
+```
+
+En ejecución, `Application` invoca código que vive en `Infrastructure`. En compilación,
+`Infrastructure` referencia a `Application` y nunca al revés. El punto donde se unen es el
+*composition root*: `AddInfrastructure()`, llamado desde `Program.cs`.
+
+Lo que se consigue con ella:
+
+- `Domain` y `Application` compilan y se prueban sin PostgreSQL, sin red y sin claves de API.
+- Cambiar una implementación —otro algoritmo de hash, otro proveedor de IA— no toca ningún caso de
+  uso.
+- El acoplamiento inadvertido deja de ser posible: al no referenciar `Domain` a EF Core, no hay
+  forma de escribir en el dominio código que dependa del mecanismo de persistencia.
+
+La regla EC-40.5 es la aplicación sistemática de esto: toda dependencia externa entra como interfaz
+en `Application/Common/Interfaces/`.
+
+### `IAppDbContext` en vez de `IRepository<T>`
+
+`Application` accede a los datos a través de `IAppDbContext`, que expone los `DbSet` y
+`SaveChangesAsync`, y no de un repositorio genérico. Las dos opciones cumplen igual la inversión de
+dependencias —la interfaz vive en `Application` y la implementa `Infrastructure`—, así que la
+elección no es arquitectónica sino de diseño de API.
+
+Los tres hechos que la deciden:
+
+1. En la terminología de Fowler, `DbSet<T>` **es** el patrón Repositorio y `DbContext` **es** el
+   patrón Unidad de Trabajo. Un `IRepository<T>` encima tiene por implementación `_db.Set<T>()`.
+2. Un repositorio genérico expone métodos finitos. Cuando hace falta uno que no tiene, o la interfaz
+   crece sin techo, o se devuelve `IQueryable<T>` —y entonces el proveedor de consultas de EF Core
+   ya está en `Application`, que es lo que el patrón existía para impedir—. No hay tercera salida.
+3. La consulta del escaneo de precios (`DISTINCT ON`, el operador `@>`, `jsonb_each_text`) no cabe
+   en ninguna interfaz genérica.
+
+Los repositorios específicos sí se usan, y solo donde hay consulta compleja: `IPriceScanRepository`,
+nombrado por su función y con un método. Es la forma canónica del patrón —uno por raíz de
+agregado—, no la genérica parametrizada por tipo.
+
+Precio de la decisión: `Tfg.Application` referencia el paquete `Microsoft.EntityFrameworkCore`
+(9.0.18) porque necesita nombrar el tipo `DbSet<T>`. `Tfg.Domain` sigue sin referenciar nada.
+
+Tratado formalmente en `stack_tech.md`, en las decisiones pragmáticas de la arquitectura de backend.
+
 ## PostgreSQL: índices GIN
 
 ### Índices GIN
