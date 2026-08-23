@@ -497,6 +497,55 @@ Precio de la decisión: `Tfg.Application` referencia el paquete `Microsoft.Entit
 
 Tratado formalmente en `stack_tech.md`, en las decisiones pragmáticas de la arquitectura de backend.
 
+### `DbSet<User> Users { get; }` en `IAppDbContext`
+
+La línea de la interfaz no interviene en el modelo de EF Core —eso lo hace la configuración, ver
+«Qué hace que una entidad esté en el modelo de EF»—. Lo que hace es **conceder acceso**: es la
+implementación concreta de la regla de dependencias.
+
+`Tfg.Application` no referencia `Tfg.Infrastructure`, así que un manejador no puede nombrar el tipo
+`AppDbContext`: no lo ve. Solo ve `IAppDbContext`. Un `DbSet<T>` que no esté declarado en la
+interfaz es inalcanzable desde la capa de aplicación, aunque exista en `AppDbContext` y su tabla
+esté creada en la base de datos.
+
+De ahí que las dos declaraciones sean independientes:
+
+| Dónde | Qué hace |
+|---|---|
+| `AppDbContext` | Asa tipada para consultar la tabla desde `Tfg.Infrastructure` |
+| `IAppDbContext` | Autoriza a `Tfg.Application` a llegar a esa misma tabla |
+| `*Configuration.cs` | Lo único que mete la entidad en el modelo y genera la tabla |
+
+El consumo desde un manejador de `Application` inyecta la interfaz y consulta con LINQ. EF Core
+traduce la expresión a SQL y la ejecuta al materializar (`ToListAsync`, `FirstOrDefaultAsync`,
+`AnyAsync`):
+
+```csharp
+using Microsoft.EntityFrameworkCore;
+using Tfg.Application.Common.Interfaces;
+
+public class GetUserByEmailHandler(IAppDbContext db)
+{
+    public async Task<User?> HandleAsync(string email, CancellationToken cancellationToken)
+    {
+        return await db.Users
+            .AsNoTracking()
+            .FirstOrDefaultAsync(u => u.Email == email, cancellationToken);
+    }
+}
+```
+
+`AsNoTracking()` desactiva el seguimiento de cambios: en una consulta de solo lectura, EF Core no
+guarda una copia de cada entidad para detectar modificaciones. Para escribir se muta la entidad o
+se llama a `db.Users.Add(...)`, y `db.SaveChangesAsync(cancellationToken)` emite el `INSERT` o el
+`UPDATE`.
+
+El sembrador del catálogo no pasa por la interfaz: vive en `Tfg.Infrastructure` y usa `AppDbContext`
+directamente. La consulta del escaneo de precios tampoco: va por `IPriceScanRepository`, porque es
+SQL en crudo.
+
+Tratado formalmente en `stack_tech.md`, en las decisiones pragmáticas de la arquitectura de backend.
+
 ## PostgreSQL: índices GIN
 
 ### Índices GIN
