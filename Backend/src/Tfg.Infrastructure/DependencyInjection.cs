@@ -1,7 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using Npgsql;
 using Tfg.Application.Common.Interfaces;
 using Tfg.Infrastructure.Identity;
 using Tfg.Infrastructure.Persistence;
@@ -28,18 +27,12 @@ public static class DependencyInjection
 
         // Npgsql 9 exige un opt-in explícito para serializar tipos arbitrarios
         // a jsonb; sin él, el Dictionary<string, string> de Attributes lanza
-        // NotSupportedException al guardar. EnableDynamicJson solo existe en el
-        // constructor del origen de datos, no en las opciones de EF Core, así
-        // que el origen se construye aquí y se le pasa ya configurado.
-        services.AddSingleton(_ =>
-        {
-            var dataSourceBuilder = new NpgsqlDataSourceBuilder(connectionString);
-            dataSourceBuilder.EnableDynamicJson();
-            return dataSourceBuilder.Build();
-        });
-
-        services.AddDbContext<AppDbContext>((sp, options) => options
-            .UseNpgsql(sp.GetRequiredService<NpgsqlDataSource>())
+        // NotSupportedException al guardar. EnableDynamicJson vive en el
+        // constructor del origen de datos, y ConfigureDataSource es el enganche
+        // que EF Core ofrece para llegar hasta él.
+        services.AddDbContext<AppDbContext>(options => options
+            .UseNpgsql(connectionString, npgsql => npgsql
+                .ConfigureDataSource(dataSource => dataSource.EnableDynamicJson()))
             .UseSnakeCaseNamingConvention());
 
         services.AddScoped<IAppDbContext>(sp => sp.GetRequiredService<AppDbContext>());
