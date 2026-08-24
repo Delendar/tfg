@@ -8,13 +8,18 @@ TFG (Trabajo de Fin de Grado, GEI - FIC, UDC): aplicación web de listas de la c
 distribución de supermercados, con escaneo de precios por web scraping, recomendador de productos
 por co-ocurrencia y sugerencia de recetas por IA.
 
-**Estado (agosto 2026):** el diseño está completo en `docs/` y el andamiaje de código ya está en
-git. Backend: los cuatro proyectos de Clean Architecture y los tres de test compilan sin avisos;
-existen `User`, `Argon2PasswordHasher`, `AppDbContext` y la migración `InitialCreate` (solo la
-tabla `users`). Frontend: el árbol de `features/` está creado con `.gitkeep`, pero `App.tsx` sigue
-siendo la demo de Vite. Los `.gitkeep` marcan la estructura prevista: no borrarlos al rellenarla.
-Antes de implementar cualquier cosa, lee el documento de diseño correspondiente: la especificación
-manda sobre el código.
+**Estado (agosto 2026):** el diseño está completo en `docs/` y el backend tiene ya sus cimientos de
+datos en git. Backend: los cuatro proyectos de Clean Architecture y los tres de test compilan sin
+avisos; existen `User`, `Argon2PasswordHasher` y `AppDbContext`, y dos migraciones —`InitialCreate`
+(solo `users`) y `AddCatalogAndPricing`, que crea las diez tablas del catálogo normalizado, los
+puntos de venta, las ofertas, los precios y las listas de la compra, con la extensión `pg_trgm`—.
+`CatalogSeeder` carga en Development el vocabulario de atributos y un catálogo inicial pequeño; el
+catálogo completo se redacta en el plan 3, a partir del primer scrape real. Hay entidades y
+configuración con API fluida, pero **todavía ninguna lógica de negocio**: sin manejadores, sin
+controladores, y en `IAppDbContext` sigue habiendo un único `DbSet`, el de `Users`. Frontend: el
+árbol de `features/` está creado con `.gitkeep`, pero `App.tsx` sigue siendo la demo de Vite. Los
+`.gitkeep` marcan la estructura prevista: no borrarlos al rellenarla. Antes de implementar cualquier
+cosa, lee el documento de diseño correspondiente: la especificación manda sobre el código.
 
 El idioma del proyecto es el **español** — documentación, mensajes de commit y comentarios.
 
@@ -199,8 +204,10 @@ Términos que aparecen indistintamente en documentación y deben usarse con prec
   `products` (array de strings, obligatorio cuando `id` es 3). Estos campos mapean a los atributos
   `gs-x`, `gs-y`, `gs-w`, `gs-h` de Gridstack. Reglas de validación completas en
   `diseño-tfg.md#planos-validacion`. Se almacena como `JSONB`.
-- **Nomenclatura de BBDD**: tablas en plural y PK `<entidad>_id` (`user_id`, `layout_id`). El
-  `snake_case` lo genera `EFCore.NamingConventions` (regla EC-20.12).
+- **Nomenclatura de BBDD**: tablas en plural y PK con el nombre corto del concepto, no el nombre
+  completo de la tabla: `catalog_items` da `item_id`, `catalog_terms` da `term_id`, `sites` da
+  `site_id`, `shopping_lists` da `list_id`. El `snake_case` lo genera `EFCore.NamingConventions`
+  (regla EC-20.12).
 - **Patrón "ID First"** para los planos: al abrir el editor se crea inmediatamente la fila con
   `is_active = FALSE` y se devuelve el `layout_id` al frontend para permitir autoguardado; el botón
   de guardar pone `is_active = TRUE`. Las filas inactivas con más de un día se purgan.

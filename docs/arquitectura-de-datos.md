@@ -175,12 +175,13 @@ vacío), de modo que el autocompletado consulta una sola tabla.
 | Nombre de atributo | Tipo de dato | Tipo de clave           | Constraints |
 | ------------------- | ------------ | ------------------------ | ----------- |
 | `term_id`            | SERIAL       | Primary Key              |             |
-| `item_id`            | integer      | FK catalog_items table   | NOT NULL    |
+| `item_id`            | integer      | FK catalog_items table   | NOT NULL, ON DELETE CASCADE |
 | `label`              | varchar(120) |                          | NOT NULL, UNIQUE |
 | `attributes`         | JSONB        |                          | NOT NULL, DEFAULT `'{}'` |
 
 `label` es el texto que ve el usuario, p. ej. «Leche sin lactosa». `attributes` son los atributos
-deducidos del término, en JSON, p. ej. `{"lactosa":"sin"}`.
+deducidos del término, en JSON, p. ej. `{"lactosa":"sin"}`. `item_id` borra en cascada: un término
+no significa nada sin su concepto.
 
 Índices:
 
@@ -197,7 +198,9 @@ desplegable.
 | Nombre de atributo | Tipo de dato | Tipo de clave           | Constraints |
 | ------------------- | ------------ | ------------------------ | ----------- |
 | `synonym`            | varchar(120) | Primary Key              |             |
-| `term_id`            | integer      | FK catalog_terms table   | NOT NULL    |
+| `term_id`            | integer      | FK catalog_terms table   | NOT NULL, ON DELETE CASCADE |
+
+`term_id` borra en cascada: un sinónimo no significa nada sin su término.
 
 tabla [product_attributes]
 
@@ -265,7 +268,7 @@ Datos salientes, múltiples: `list_item_id` & `term_id` & [term]`label` & `custo
 
 ### Centros compatibles
 
-tabla [sites], [scraping_sites], [scrap_sites] o algo por el estilo
+tabla [sites]
 
 Datos a guardar:
 
@@ -290,8 +293,12 @@ el usuario está suscrito.
 
 | Nombre de atributo | Tipo de dato | Tipo de clave               | Constraints |
 | ------------------- | ------------ | ----------------------------- | ----------- |
-| `user_id`            | integer      | Primary Key, FK users table   | NOT NULL    |
-| `site_id`            | integer      | Primary Key, FK sites table   | NOT NULL    |
+| `user_id`            | integer      | Primary Key, FK users table   | NOT NULL, ON DELETE CASCADE |
+| `site_id`            | integer      | Primary Key, FK sites table   | NOT NULL, ON DELETE CASCADE |
+
+`user_id` borra en cascada: la suscripción es dato personal sin uso estadístico, se elimina con la
+cuenta (ver [RN-70.2](/docs/logica-de-negocio.md#rn-70-retención-y-borrado-de-datos)). `site_id`
+borra en cascada: sin sitio no hay suscripción posible.
 
 ### Almacenamiento de precios
 
@@ -308,8 +315,8 @@ con el catálogo cuando se ha resuelto.
 | Nombre de atributo        | Tipo de dato   | Tipo de clave                | Constraints |
 | --------------------------- | -------------- | ------------------------------ | ----------- |
 | `site_product_id`           | SERIAL         | Primary Key                    |             |
-| `site_id`                   | integer        | FK sites table                 | NOT NULL    |
-| `item_id`                   | integer        | FK catalog_items table         | NULL        |
+| `site_id`                   | integer        | FK sites table                 | NOT NULL, ON DELETE RESTRICT |
+| `item_id`                   | integer        | FK catalog_items table         | NULL, ON DELETE SET NULL |
 | `raw_name`                  | varchar(200)   |                                 | NOT NULL    |
 | `brand`                     | varchar(80)    |                                 | NULL        |
 | `attributes`                | JSONB          |                                 | NOT NULL, DEFAULT `'{}'` |
@@ -322,6 +329,10 @@ con el catálogo cuando se ha resuelto.
 | `last_seen_at`               | timestamp +TZ  |                                 | NOT NULL    |
 | `current_price`              | numeric(10,2)  |                                 | NULL        |
 | `current_price_per_unit`     | numeric(10,4)  |                                 | NULL        |
+
+`site_id` con `ON DELETE RESTRICT`: borrar un sitio arrastraría su histórico de precios; retirar
+una cadena tiene que ser una decisión explícita. `item_id` con `ON DELETE SET NULL`: el
+emparejamiento se deshace, pero la oferta y su nombre crudo se conservan.
 
 1. `raw_name`. Literal del nombre del producto tal como aparece en el catálogo del sitio.
 2. `brand`. Marca del producto scrapeado, cuando el sitio la publica por separado.
@@ -348,12 +359,13 @@ catálogo entero: se mantiene pequeña y sigue siendo histórico completo.
 | Nombre de atributo | Tipo de dato   | Tipo de clave                    | Constraints |
 | ------------------- | -------------- | ----------------------------------- | ----------- |
 | `price_id`           | SERIAL         | Primary Key                         |             |
-| `site_product_id`    | integer        | FK site_products table              | NOT NULL    |
+| `site_product_id`    | integer        | FK site_products table              | NOT NULL, ON DELETE CASCADE |
 | `price`              | numeric(10,2)  |                                     | NOT NULL    |
 | `price_per_unit`     | numeric(10,4)  |                                     | NULL        |
 | `scraped_at`         | timestamp +TZ  |                                     | NOT NULL    |
 
 `price_per_unit` es el precio en €/l o €/kg; nulo si no se conoce el formato del producto.
+`site_product_id` con `ON DELETE CASCADE`: el histórico pertenece a la oferta.
 
 Índice `(site_product_id, scraped_at DESC)`, para recuperar el histórico de precios de una oferta
 ordenado por fecha y el último precio insertado con el que comparar en cada pasada de scraping.
@@ -441,4 +453,3 @@ Un ejemplo de un mapa sería:
 - [ ] Planificar el uso de Inteligencia Artificial para recomendar recetas en función a productos de la lista de la compra.
 - [ ] Planificar la creación de optimizar rutas dentro del layout de un Punto de Interés junto con una lista de la compra:
   - Desarrollar una manera de pasar un layout representado mediante la librería Gridstack.js a un formato de datos que permita la optimización de rutas. Plan preeliminar: crear un JSON a partir del layout y un grafo a partir del JSON para poder realizar las rutas.
-- [ ] Planificar el web scraping para conseguir información de productos y sus precios en catálogos online y recomendar marcas de Puntos de Interés específicos al usuario para su compra.

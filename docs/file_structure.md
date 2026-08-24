@@ -235,6 +235,7 @@ Backend/
 │   ├── Tfg.Infrastructure/
 │   │   ├── Persistence/
 │   │   │   ├── AppDbContext.cs     # Implementa IAppDbContext
+│   │   │   ├── CatalogSeeder.cs    # Siembra el vocabulario de atributos y el catálogo inicial
 │   │   │   ├── Configurations/     # Configuración con API fluida (una por entidad)
 │   │   │   ├── Migrations/         # Migraciones de EF Core
 │   │   │   └── Queries/            # Consultas específicas (co-ocurrencia, planos por POI)
@@ -252,10 +253,13 @@ Backend/
 │       ├── appsettings.json
 │       └── appsettings.Development.json
 │
-└── tests/
-    ├── Tfg.Domain.Tests/           # Invariantes del plano, reglas de negocio
-    ├── Tfg.Application.Tests/      # Casos de uso con dobles de prueba de los puertos
-    └── Tfg.Api.IntegrationTests/   # WebApplicationFactory sobre PostgreSQL
+├── tests/
+│   ├── Tfg.Domain.Tests/           # Invariantes del plano, reglas de negocio
+│   ├── Tfg.Application.Tests/      # Casos de uso con dobles de prueba de los puertos
+│   └── Tfg.Api.IntegrationTests/   # WebApplicationFactory sobre PostgreSQL
+│
+└── scripts/
+    └── verificacion-esquema.sql    # Comprueba el esquema del catálogo y los precios con datos de prueba
 ```
 
 ### Reglas de organización

@@ -621,8 +621,10 @@ builder.HasIndex(t => t.Label, "ix_catalog_terms_label_trgm")
   GIN: la columna pierde la restricción de unicidad.
 - Sin `HasDatabaseName`, la convención autogenera el nombre a partir de tabla y columnas y, al
   chocar con el del índice único, sale `ix_catalog_terms_label1`.
-- El `Designer.cs` generado enseña que son llamadas separadas:
+- Antes de fijar `HasDatabaseName`, el `Designer.cs` generado enseñaba que eran llamadas separadas:
   `b.HasIndex(new[] { "Label" }, "ix_catalog_terms_label_trgm").HasDatabaseName("ix_catalog_terms_label1")`.
+  Ese ya no es el contenido del repositorio: con el nombre fijado, hoy dice
+  `ix_catalog_terms_label_trgm` en las dos llamadas.
 - El nombre de modelo solo hace falta cuando hay más de un índice sobre las mismas propiedades. En
   `SiteProductConfiguration`, `HasIndex(p => p.ItemId).HasDatabaseName("ix_site_products_item_id_matched")`
   no lo lleva porque ahí solo se reconfigura el índice que la convención ya crea para la FK.
