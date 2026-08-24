@@ -763,3 +763,66 @@ print(contraste('#3D6BF8', '#FFFFFF'))   # 4.5094 -> cumple el 4.5:1 de texto no
 Para pasar de OKLCH a hexadecimal hace falta además la conversión OKLab → sRGB; el navegador ya
 la hace, así que en las herramientas de desarrollo el valor calculado de un `oklch(...)` aparece
 directamente en `rgb()`.
+
+## Hasheo de tokens de refresco
+
+### Por qué Argon2id no vale para un token de refresco
+
+Un token de refresco es un secreto opaco que el cliente envía con cada solicitud para renovar
+su sesión. Argon2id genera un *salt* aleatorio para cada fila, de modo que hashear el mismo
+token dos veces produce cadenas distintas: el hash no es determinista.
+
+Eso crea un problema de búsqueda. Sin determinismo no se puede localizar la fila del token
+mediante un índice: habría que recorrer la tabla entera verificando fila a fila, y cada
+verificación cuesta 19 MB de memoria y ~50 ms, multiplicado por todas las sesiones vivas. Eso
+es un vector de denegación de servicio.
+
+La alternativa de enviar el `token_id` junto al secreto —con formato `<id>.<secreto>`— permite
+traer una sola fila, pero sigue pagando el coste de Argon2id: 19 MB y ~50 ms en cada refresco.
+Con un token de acceso de vida corta (15 minutos), eso significa una petición por cuarto de
+hora y usuario activo, encarecida sin comprar nada de seguridad a cambio.
+
+### El argumento de la entropía
+
+Argon2id existe para proteger secretos de baja entropía. Una contraseña humana está en un
+diccionario finito, así que el coste computacional es lo único que frena la fuerza bruta
+offline: un atacante puede intentar millones de palabras por segundo si cada intento es
+instantáneo.
+
+Un token de refresco son 32 bytes generados con `RandomNumberGenerator`: no existe diccionario,
+no es viable construir una tabla arcoíris sobre 2^256, y ni siquiera con un hash instantáneo
+se puede invertir. El hash lento no detiene ningún ataque realista: encarece la operación
+legítima, la del servidor, y deja igual de imposible la del atacante.
+
+### Lo que se hace en su lugar
+
+El token se genera con `RandomNumberGenerator` de .NET: 32 bytes de un generador
+criptográficamente seguro, codificados en Base64Url (43 caracteres). Eso es lo único que ve
+el cliente, y no viaja en cada petición: solo cuando el token de acceso ha caducado.
+
+En base de datos se guarda su SHA-256 en hexadecimal, ocupando `varchar(64)`, con un índice
+UNIQUE. Ese índice cumple dos funciones: es a la vez el mecanismo de búsqueda para validar el
+refresco y la garantía de que no hay duplicados.
+
+Se estudió usar HMAC-SHA256 con una clave de servidor: mantendría el determinismo y evitaría
+que un volcado de BBDD en solo lectura permitiese verificar candidatos. Pero con 256 bits de
+entropía el atacante no tiene candidatos que probar; la ventaja de seguridad es marginal. El
+precio es mantener una clave adicional cuya rotación cerraría todas las sesiones abiertas. Se
+descartó.
+
+### Por qué aquí no hace falta comparación en tiempo constante
+
+En contraseñas sí es obligatorio (`CryptographicOperations.FixedTimeEquals`, regla RN-SEG-01)
+porque el candidato es adivinable. Una comparación ingenua aborta en el primer carácter que
+no coincide, y ese tiempo de respuesta filtra información aprovechable: «¿acerté el primer
+carácter?», «¿y el segundo?». Aquí la
+comparación la hace el índice de PostgreSQL, una operación de nivel de BBDD sobre el hash
+SHA-256. Una fuga temporal en esa comparación no revela el token: invertir SHA-256 sigue
+siendo inviable.
+
+### Consecuencia sobre RN-SEG-01
+
+RN-SEG-01 prohíbe «SHA-256 simple» sin acotar a qué tipo de secreto se refiere. Esa prohibición
+está escrita para contraseñas de usuario; hay que acotarla explícitamente, o el documento se
+contradice al escribir esto. La distinción es correcta y no una excepción de conveniencia:
+lo que decide el algoritmo de protección es la entropía del secreto que se va a proteger.
