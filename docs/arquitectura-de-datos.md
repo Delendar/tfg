@@ -14,22 +14,88 @@ En el sistema se pueden identificar los siguientes componentes a definir su estr
 - Un usuario registrado. Existe cuando se crea el registro de un usuario en la base de datos. Se registran datos sobre este usuario.
 - Planos de distribución.
 
-## Sesion JWT
+## Sesiones y tokens de refresco
+
+Dos tablas sostienen la sesión de usuario. Ninguna de las dos guarda el JWT de acceso: ese se
+verifica por firma y no toca la base de datos. Lo único que se persiste es lo que hay que poder
+revocar. Ver [RN-20.3](/docs/logica-de-negocio.md#203-emisión-de-sesión),
+[RN-20.4](/docs/logica-de-negocio.md#204-refresco-y-rotación-del-token-de-refresco) y
+[RN-20.5](/docs/logica-de-negocio.md#205-revocación-de-sesión).
 
 tabla [sessions]
 
-| Nombre de atributo  | Tipo de dato  | Tipo de clave | Constraints |
-| ------------------  | ------------  | ------------- | ----------- |
-| `token_id`          | SERIAL        | Primary Key   |             |
-| `user_id`           | integer       | FK users table| NOT NULL    |
-| `token_hash`        | varchar(200)  |               | NOT NULL    |
-| `expires_at`        | timestamp +TZ |               | NOT NULL    |
-| `revoked_at`        | timestamp +TZ |               |             |
+La familia: un inicio de sesión, una fila. Vive mientras el usuario siga refrescando y no supere el
+tope absoluto.
 
-Indices en:
+1. `session_id`. Tipo de dato: serial. PK. Identificador subrogado; no se expone nunca al cliente,
+   que solo recibe el secreto opaco del token de refresco.
+2. `user_id`. Tipo de dato: int. FK a [users](#usuario) con `ON DELETE CASCADE`. NOT NULL. El
+   `CASCADE` es lo que cumple [RN-70.2](/docs/logica-de-negocio.md#702-borrado-de-cuenta): borrar
+   la cuenta borra físicamente las sesiones y, a través de ellas, sus tokens. Aquí no se anonimiza
+   nada, porque una sesión no aporta al recomendador y es un dato personal puro.
+3. `created_at`. Tipo de dato: timestamp with time zone. NOT NULL. Momento del inicio de sesión y
+   origen del tope absoluto.
+4. `absolute_expires_at`. Tipo de dato: timestamp with time zone. NOT NULL. `created_at` + 30 días,
+   materializado en vez de calculado al vuelo, para que cambiar la política no altere
+   retroactivamente las sesiones ya abiertas.
+5. `revoked_at`. Tipo de dato: timestamp with time zone. NULL significa sesión viva.
+6. `revoked_reason`. Tipo de dato: smallint(int2). NULL mientras la sesión esté viva. Enum
+   persistido como entero, igual que `match_status`: 0 cierre de sesión, 1 reuso detectado, 2
+   cambio de contraseña. Distinguir un cierre de sesión normal de un robo detectado es lo que hace
+   diagnosticable el sistema.
 
-- `user_id` para revocar todos los tokens en borrado de cuenta.
-- `token_hash` para recuperar rápido los tokens a la hora de refrescar su expiración.
+Por razones de velocidad de respuesta se crea un índice para el siguiente atributo:
+
+- `user_id`, para revocar o listar de una vez todas las sesiones de un usuario.
+
+tabla [refresh_tokens]
+
+Cada eslabón de la cadena de rotación. Un token se canjea una sola vez y emite a su sucesor.
+
+1. `token_id`. Tipo de dato: serial. PK. Identificador subrogado, nunca expuesto.
+2. `session_id`. Tipo de dato: int. FK a [sessions](#sesiones-y-tokens-de-refresco) con
+   `ON DELETE CASCADE`. NOT NULL. Los tokens acompañan a su familia cuando esta se purga o se borra
+   la cuenta.
+3. `token_hash`. Tipo de dato: varchar(64). NOT NULL, UNIQUE. SHA-256 hexadecimal del secreto: 64
+   caracteres exactos. Sin salt, porque el hash tiene que ser determinista para poder buscarse por
+   índice; la justificación completa está en
+   [RN-SEG-02](/docs/logica-de-negocio.md#rn-seg-02-generación-y-almacenamiento-de-tokens-de-refresco).
+4. `created_at`. Tipo de dato: timestamp with time zone. NOT NULL. Momento de emisión.
+5. `expires_at`. Tipo de dato: timestamp with time zone. NOT NULL. `created_at` + 7 días,
+   **recortado** al `absolute_expires_at` de su sesión: un token nunca puede sobrevivir a su
+   familia.
+6. `used_at`. Tipo de dato: timestamp with time zone. Momento del canje; NULL mientras no se haya
+   usado. Es el mecanismo entero de detección de reuso, y por eso los tokens canjeados no se
+   borran: se marcan. Un token borrado y un token que nunca existió son indistinguibles.
+
+El índice UNIQUE de `token_hash` es a la vez la clave de búsqueda del refresco y la garantía de que
+no hay colisiones.
+
+El secreto que ve el cliente son 32 bytes de un generador criptográfico, codificados en Base64Url:
+43 caracteres. Es lo único que sale del servidor y no se guarda en ninguna parte.
+
+Queries útiles:
+Query 1 - Canjear un token de refresco. JOIN [sessions](#sesiones-y-tokens-de-refresco) por
+`session_id`. Un token es válido si `used_at` IS NULL, `expires_at` > ahora, `sessions.revoked_at`
+IS NULL y `sessions.absolute_expires_at` > ahora.
+Datos entrantes: `token_hash`
+Datos salientes: `user_id` & `session_id` & `token_id` & el veredicto de validez
+Query 2 - Marcar un token como canjeado.
+Datos entrantes: `token_id`
+Datos salientes: void. `UPDATE refresh_tokens SET used_at = now() WHERE token_id = ... AND used_at
+IS NULL`. La condición del `WHERE` no es redundante: es lo que hace atómico el canje frente a dos
+peticiones simultáneas.
+Query 3 - Revocar una familia.
+Datos entrantes: `session_id` & `revoked_reason`
+Datos salientes: void.
+Query 4 - Revocar todas las sesiones de un usuario salvo una. La usa el cambio de contraseña.
+Datos entrantes: `user_id` & `session_id` a conservar & `revoked_reason`
+Datos salientes: void.
+Query 5 - Purga de sesiones. Elimina las familias con `absolute_expires_at` < ahora o con
+`revoked_at` anterior a hace 7 días. El `CASCADE` arrastra sus tokens. Ver
+[RN-70.4](/docs/logica-de-negocio.md#704-purga-de-sesiones-caducadas).
+Datos entrantes: void
+Datos salientes: void
 
 ## Usuario
 
