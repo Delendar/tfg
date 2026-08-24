@@ -1,0 +1,171 @@
+# Registro de verificación
+
+Este documento tiene dos funciones. La primera es de **referencia**: qué comando se ejecuta
+para verificar cada tipo de cosa en este repositorio, listo para copiar y pegar. La segunda es
+de **registro**: qué se ejecutó de verdad para verificar cada tarea del plan «Cimientos de datos
+del catálogo y los precios», y con qué resultado. La primera sección no cambia entre planes; la
+segunda sí, y por eso queda fechada y ligada a un plan concreto.
+
+## Referencia de comandos
+
+### Compilación y prueba
+
+```bash
+dotnet build tfgapp.sln          # la puerta de toda tarea de código
+dotnet test tfgapp.sln           # tres proyectos xUnit
+```
+
+`Backend/Directory.Build.props` activa `TreatWarningsAsErrors`, así que un aviso es un error de
+compilación. La puerta real de cualquier tarea es `Build succeeded` con **0 avisos y 0 errores**,
+no solo que el comando termine sin lanzar una excepción. También activa `EnforceCodeStyleInBuild`
+y `GenerateDocumentationFile`, de modo que las reglas `IDExxxx` de `.editorconfig` y `CS1591`
+(miembro público sin comentario XML) se evalúan ya en la compilación, no en un paso aparte.
+
+Los tres proyectos de test están hoy vacíos: `dotnet test` termina con código de salida 0 porque
+no hay nada que ejecutar. Ese resultado no es cobertura y no debe presentarse como tal.
+
+### Migraciones
+
+```bash
+dotnet tool restore   # dotnet-ef 9.0.18, fijado en .config/dotnet-tools.json
+
+dotnet ef migrations add <Nombre> -o Persistence/Migrations \
+  -p Backend/src/Tfg.Infrastructure -s Backend/src/Tfg.Api
+
+dotnet ef migrations script --idempotent \
+  -p Backend/src/Tfg.Infrastructure -s Backend/src/Tfg.Api
+
+dotnet ef migrations remove -p Backend/src/Tfg.Infrastructure -s Backend/src/Tfg.Api
+
+dotnet ef database update -p Backend/src/Tfg.Infrastructure -s Backend/src/Tfg.Api
+
+# Revierte a una migración anterior
+dotnet ef database update <MigraciónAnterior> \
+  -p Backend/src/Tfg.Infrastructure -s Backend/src/Tfg.Api
+
+# Genera el SQL de un tramo concreto, sin aplicarlo
+dotnet ef migrations script <Desde> <Hasta> \
+  -p Backend/src/Tfg.Infrastructure -s Backend/src/Tfg.Api
+```
+
+`-p` es el proyecto donde viven las migraciones (`Tfg.Infrastructure`); `-s` es el proyecto de
+arranque, de donde se leen los *user-secrets* con la cadena de conexión (`Tfg.Api`). Sin `-s` el
+comando falla con «Falta la cadena de conexión».
+
+`-o Persistence/Migrations` es obligatorio en `migrations add`: sin él, `dotnet ef` genera los
+ficheros en `Migrations/` y el build falla, porque `.editorconfig` exime de IDE0005 e IDE0161
+solo a la ruta `Backend/src/Tfg.Infrastructure/Persistence/Migrations/*.cs`.
+
+`migrations remove` solo funciona mientras la migración no esté aplicada. Para rehacer una que ya
+lo está, primero hay que revertirla con `database update <MigraciónAnterior>`.
+
+El SQL de reversión generado con `migrations script <Desde> <Hasta>` no contiene ningún
+`DROP EXTENSION`: Npgsql crea extensiones al aplicar pero no las borra al revertir. Esto se
+comprobó porque el rol `tfg_app` no es superusuario y no podría recrear `pg_trgm` si el `DROP`
+existiera.
+
+### Base de datos
+
+```bash
+psql -h localhost -U tfg_app -d tfg -w -c "<consulta>"
+psql -h localhost -U tfg_app -d tfg -w -f Backend/scripts/verificacion-esquema.sql
+```
+
+El `-w` hace que `psql` falle en el momento en vez de quedarse esperando una contraseña por
+consola que nadie va a teclear.
+
+Las columnas de `__EFMigrationsHistory` están en `snake_case` por `EFCore.NamingConventions`, así
+que se consulta `SELECT migration_id FROM "__EFMigrationsHistory";` y no `"MigrationId"`; el
+nombre de la tabla en sí se mantiene entrecomillado en `PascalCase`.
+
+Comprobaciones de entorno usadas en este plan:
+
+```sql
+SELECT extname FROM pg_extension ORDER BY extname;
+SELECT rolname, rolsuper, rolcreatedb FROM pg_roles WHERE rolname = current_user;
+```
+
+La primera confirma qué extensiones están instaladas (`pg_trgm` entre ellas); la segunda, los
+privilegios del rol de conexión.
+
+### Arrancar la API para verificar la siembra
+
+```bash
+dotnet run --project Backend/src/Tfg.Api
+```
+
+`dotnet run` no termina solo: se queda escuchando peticiones. El sembrador se ejecuta durante el
+arranque, antes de que la aplicación empiece a escuchar, así que para verificar la siembra el
+proceso se lanza en segundo plano, se espera a la línea `Now listening on:
+http://localhost:5058` y se para. Un proceso que se quede vivo bloquea el puerto 5058 y la
+siguiente ejecución falla. En Windows, el puerto se comprueba con
+`Get-NetTCPConnection -LocalPort 5058 -State Listen`.
+
+## Registro: plan «Cimientos de datos del catálogo y los precios»
+
+Plan del 2026-08-23, completado el 2026-08-24. Su texto vive en
+`docs/superpowers/plans/2026-08-23-cimientos-de-datos-catalogo-y-precios.md`.
+
+### Qué no llevaba este plan, y por qué
+
+Este plan no llevaba ni un test automático, y fue deliberado, no un olvido.
+`docs/CODING_STANDARDS.md` fija en EC-60.1 los tres únicos sitios donde el test es obligatorio:
+reglas `RN` en `Domain`, invariantes del plano y parseo de formatos externos. EC-60.2 prohíbe
+expresamente los tests de la configuración fluida de EF Core. Este plan no tocaba ninguna de las
+tres cosas: solo definía la forma de las tablas del catálogo, los sitios, las ofertas y los
+precios.
+
+El ciclo rojo-verde se sustituyó por otro, aplicado en cada tarea: escribir la entidad y su
+configuración, compilar con `dotnet build` y leer el error, corregir hasta compilar limpio,
+generar el SQL con `dotnet ef migrations script` y leer ese SQL, aplicarlo a la base real y
+comprobar el resultado con `psql`. La compilación limpia y la lectura del SQL generado hicieron
+aquí el papel que en otras tareas hace el test.
+
+### Verificación por tarea
+
+| Tarea | Qué verificó | Resultado |
+|---|---|---|
+| 1. Esquema en `arquitectura-de-datos.md` | Sin enlaces a la ruta antigua | Sin resultados |
+| 1b. Vocabulario y decisiones | Igual, en tres documentos más | Sin enlaces nuevos a esa ruta |
+| 2. Entidades del catálogo | Compilación | `Build succeeded`, 0 avisos, 0 errores |
+| 3. Sitios, ofertas y precios | Compilación | `Build succeeded`, 0 avisos, 0 errores |
+| 4. Listas de la compra | Compilación | `Build succeeded`, 0 avisos, 0 errores |
+| 4b. Listas a plural | Sin singulares, y compilación | Tres `grep` vacíos; build limpio |
+| 5. Migración | El SQL punto por punto, y el esquema aplicado | Once puntos; 12 objetos |
+| 5b. Índice trigrama | Nombre del índice, y el único intacto | Ambos índices correctos |
+| 6. Sembrador | Que siembre, y que sea idempotente | 4/4/11/12, igual en las dos ejecuciones |
+| 7. Verificación del esquema | La consulta del escaneo, con datos de prueba | Seis filas |
+| Ola final de correcciones | `RESTRICT`, esquema, siembra y script, de nuevo | Todo correcto |
+
+Algunas celdas de la tabla anterior superarían las 100 columnas si llevaran el comando completo o
+el resultado con todo su detalle; por eso la tabla resume y esta subsección da, tarea por tarea,
+el comando exacto y, donde hace falta, el resultado completo.
+
+- **Tarea 1** — `grep -n "/Documentacion/" docs/arquitectura-de-datos.md`.
+- **Tarea 1b** — `grep -rn "/Documentacion/" docs/diseño-tfg.md docs/stack_tech.md CLAUDE.md`.
+- **Tareas 2, 3 y 4** — `dotnet build tfgapp.sln`, el comando de §Compilación y prueba.
+- **Tarea 4b** — tres `grep` sobre `Backend/src` y `docs/arquitectura-de-datos.md` buscando
+  nombres de tabla en singular, más `dotnet build tfgapp.sln`.
+- **Tarea 5** — `dotnet ef migrations script --idempotent …` (§Migraciones) para leer el SQL
+  antes de aplicarlo, `dotnet ef database update …` para aplicarlo, y dos consultas de `psql`:
+  `\dt` para el listado de tablas y `\d site_products` para una en detalle.
+- **Tarea 5b** — `psql -h localhost -U tfg_app -d tfg -w -c "\d catalog_terms"`. El resultado:
+  `ix_catalog_terms_label` como UNIQUE btree e `ix_catalog_terms_label_trgm` como índice GIN.
+- **Tarea 6** — arrancar la API dos veces según §Arrancar la API para verificar la siembra, y
+  entre medias contar las filas de las cuatro tablas del catálogo con `psql`.
+- **Tarea 7** — el comando de `psql -f` de §Base de datos, contra
+  `Backend/scripts/verificacion-esquema.sql`. Devolvió las seis filas esperadas.
+- **Ola final** — `psql -h localhost -U tfg_app -d tfg -w -c "\d site_products"` para comprobar
+  el `ON DELETE RESTRICT`, más una repetición completa de los comandos de las tareas 5, 6 y 7 y
+  un `dotnet build tfgapp.sln` final.
+
+### El script de verificación del esquema
+
+`Backend/scripts/verificacion-esquema.sql` inserta datos de prueba, ejecuta la consulta del
+escaneo de precios y termina en `ROLLBACK`, así que no deja rastro en la base de datos. Devuelve
+seis filas y cada una demuestra una decisión de diseño distinta: el filtro de atributos
+restrictivos descarta la leche entera más barata cuando el ítem pide «sin lactosa»; la
+degradación gradual elige una oferta más cara porque cumple una preferencia relajable en vez de
+una obligatoria; y el precio por unidad hace comparable un pack de seis con un brik suelto. Que la
+base queda limpia tras el `ROLLBACK` se comprueba con los recuentos de `sites`, `site_products` y
+`prices`, que vuelven a cero.

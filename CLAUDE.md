@@ -93,6 +93,8 @@ otro:
   que la invocan.
 - `arquitectura-de-datos.md` — tablas, tipos PostgreSQL, índices y las queries no-CRUD que cada
   tabla necesita.
+- `registro-de-verificacion.md` — comandos de compilación, prueba y verificación de este
+  repositorio, y qué se ejecutó de verdad para verificar cada plan ya completado.
 
 **Convención de trazabilidad**: al añadir un caso de uso, enlaza las `RN` que invoca; al añadir una
 regla, añade el `CU` a su Trazabilidad. Los enlaces son rutas absolutas desde la raíz del repo
