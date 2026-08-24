@@ -595,8 +595,37 @@ la clase de operadores `gin_trgm_ops` no existe en la base de datos y el `CREATE
 aplicar la migración. Los tres métodos los aporta el proveedor
 `Npgsql.EntityFrameworkCore.PostgreSQL` (9.0.4 en este proyecto), no EF Core.
 
+Cuando hay dos índices sobre la misma columna, el nombre de modelo en `HasIndex` evita que
+el segundo resuelva al primero e intente reconfigurar su tipo.
+
 Tratado formalmente en
 `docs/superpowers/specs/2026-08-22-catalogo-y-escaneo-de-precios-design.md`.
+
+### `HasIndex` con modelo y `HasDatabaseName` para dos índices sobre la misma columna
+
+`HasIndex(expresión, nombre)` declara el índice en el modelo de EF Core; `HasDatabaseName(nombre)`
+fija su nombre en PostgreSQL. Son dos cosas distintas y en este proyecto hicieron falta las dos
+sobre `catalog_terms.label`, que lleva un índice único y otro trigrama.
+
+```csharp
+builder.HasIndex(t => t.Label).IsUnique();
+
+builder.HasIndex(t => t.Label, "ix_catalog_terms_label_trgm")
+    .HasDatabaseName("ix_catalog_terms_label_trgm")
+    .HasMethod("gin")
+    .HasOperators("gin_trgm_ops");
+```
+
+- Sin el nombre de modelo, `builder.HasIndex(t => t.Label)` resuelve al índice único que ya existe
+  sobre esa columna en vez de crear uno nuevo, y el `HasMethod("gin")` encadenado lo convierte en
+  GIN: la columna pierde la restricción de unicidad.
+- Sin `HasDatabaseName`, la convención autogenera el nombre a partir de tabla y columnas y, al
+  chocar con el del índice único, sale `ix_catalog_terms_label1`.
+- El `Designer.cs` generado enseña que son llamadas separadas:
+  `b.HasIndex(new[] { "Label" }, "ix_catalog_terms_label_trgm").HasDatabaseName("ix_catalog_terms_label1")`.
+- El nombre de modelo solo hace falta cuando hay más de un índice sobre las mismas propiedades. En
+  `SiteProductConfiguration`, `HasIndex(p => p.ItemId).HasDatabaseName("ix_site_products_item_id_matched")`
+  no lo lleva porque ahí se busca reconfigurar el índice que la convención crea para la clave ajena.
 
 ## Color: contraste, WCAG y OKLCH
 
