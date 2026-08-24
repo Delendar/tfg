@@ -40,7 +40,9 @@ public class SiteProduct
     /// <summary>Contenido neto del envase, si se pudo extraer: 1, 500, 6.</summary>
     public decimal? NetContent { get; set; }
 
-    /// <summary>Unidad del contenido: <c>l</c>, <c>ml</c>, <c>g</c>, <c>kg</c>, <c>ud</c>.</summary>
+    /// <summary>
+    /// Unidad del contenido: <c>l</c>, <c>ml</c>, <c>g</c>, <c>kg</c>, <c>ud</c>.
+    /// </summary>
     public string? Unit { get; set; }
 
     /// <summary>Código de barras, si el sitio lo publica. Hoy no se usa.</summary>
@@ -65,6 +67,8 @@ public class SiteProduct
     /// </summary>
     public decimal? CurrentPrice { get; set; }
 
-    /// <summary>Precio vigente por unidad de medida (€/l, €/kg). Nulo si no se conoce.</summary>
+    /// <summary>
+    /// Precio vigente por unidad de medida (€/l, €/kg). Nulo si no se conoce.
+    /// </summary>
     public decimal? CurrentPricePerUnit { get; set; }
 }

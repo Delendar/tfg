@@ -35,7 +35,7 @@ VALUES
 -- Los tres ítems de una lista imaginaria. En producción, el manejador pasa estas
 -- tuplas ya partidas en restrictivos y relajables desde Tfg.Domain: la consulta
 -- no consulta product_attributes.
-WITH items_de_la_lista (list_item_id, item_id, restrictivos, relajables) AS (
+WITH list_items (list_item_id, item_id, restrictive, relaxable) AS (
     VALUES
         (1, (SELECT item_id FROM catalog_items WHERE name = 'Leche'),
             '{"lactosa":"sin"}'::jsonb, '{}'::jsonb),
@@ -50,17 +50,17 @@ SELECT DISTINCT ON (i.list_item_id, sp.site_id)
        sp.raw_name,
        sp.current_price,
        sp.current_price_per_unit,
-       (SELECT count(*) FROM jsonb_each_text(i.relajables) r
-        WHERE sp.attributes ->> r.key = r.value) AS coincidencias
-FROM   items_de_la_lista i
+       (SELECT count(*) FROM jsonb_each_text(i.relaxable) r
+        WHERE sp.attributes ->> r.key = r.value) AS matches
+FROM   list_items i
 JOIN   site_products sp ON sp.item_id = i.item_id
 JOIN   sites s          ON s.site_id  = sp.site_id
 WHERE  sp.match_status  = 1
   AND  sp.last_seen_at  > now() - interval '7 days'
-  AND  sp.attributes   @> i.restrictivos
+  AND  sp.attributes   @> i.restrictive
   AND  sp.current_price IS NOT NULL
 ORDER BY i.list_item_id, sp.site_id,
-         coincidencias DESC,
+         matches DESC,
          sp.current_price_per_unit ASC NULLS LAST,
          sp.current_price ASC;
 

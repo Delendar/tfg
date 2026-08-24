@@ -19,10 +19,7 @@ var app = builder.Build();
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
-}
 
-if (app.Environment.IsDevelopment())
-{
     // El catálogo normalizado es de solo lectura para el usuario: lo carga el
     // sistema. En despliegue se siembra como paso de puesta en marcha, no en
     // cada arranque.

@@ -107,10 +107,10 @@ public static class CatalogSeeder
 
                 foreach (var synonym in synonyms)
                 {
-                    var exists = await db.CatalogTermSynonyms
+                    var hasSynonym = await db.CatalogTermSynonyms
                         .AnyAsync(s => s.Synonym == synonym, cancellationToken);
 
-                    if (!exists)
+                    if (!hasSynonym)
                     {
                         db.CatalogTermSynonyms.Add(
                             new CatalogTermSynonym { Synonym = synonym, TermId = term.TermId });
