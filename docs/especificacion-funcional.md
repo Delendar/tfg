@@ -94,7 +94,18 @@
 
 **Post-condiciones**:
 
-- El usuario está autenticado.
+1. El usuario está autenticado.
+2. Existe una familia de sesión nueva en `sessions`, con su primer token de refresco asociado,
+   según [RN-20.3](/docs/logica-de-negocio.md#203-emisión-de-sesión). Las sesiones que el usuario
+   tuviera abiertas en otros dispositivos no se ven afectadas.
+3. El cliente ha recibido un JWT de acceso con 15 minutos de vida y el secreto del token de
+   refresco, generado según
+   [RN-SEG-02](/docs/logica-de-negocio.md#rn-seg-02-generación-y-almacenamiento-de-tokens-de-refresco).
+4. Mientras la sesión siga viva, el cliente renueva su token de acceso presentando el de refresco,
+   que rota en cada uso, según
+   [RN-20.4](/docs/logica-de-negocio.md#204-refresco-y-rotación-del-token-de-refresco). El refresco
+   no es un caso de uso aparte: no lo inicia el usuario, lo dispara el cliente al caducar el token
+   de acceso.
 
 ### CU-03 Cierre de sesión
 
@@ -111,12 +122,20 @@
 
 1. El usuario visualiza el botón de "Cerrar sesión".
 2. El usuario pulsa el botón de "Cerrar sesión".
-3. El sistema revoca el token JWT del usuario en el cliente.
+3. El sistema revoca en servidor la familia de sesión desde la que se pide, con el motivo `Logout`
+   ([RN-20.5](/docs/logica-de-negocio.md#205-revocación-de-sesión)), y el cliente descarta su token
+   de acceso.
 4. El sistema navega el cliente a la pantalla de inicio de sesión.
 
 **Post-condiciones**:
 
-1. El token JWT de refresco del usuario se invalida y a las peticiones del cliente se les revoca el token JWT de la cabecera.
+1. La familia de sesión queda revocada: su token de refresco deja de poder canjearse y el cliente
+   no puede renovar el acceso.
+2. Las demás sesiones del usuario siguen abiertas. Cerrar sesión en el portátil no la cierra en el
+   móvil.
+3. El JWT de acceso ya emitido sigue siendo válido hasta caducar, como máximo 15 minutos. Es un
+   límite conocido y asumido, no un fallo; ver
+   [RN-20.5](/docs/logica-de-negocio.md#205-revocación-de-sesión).
 
 Posibles incrementos: Elaborar un sistema de blacklist de tokens con Redis en el backend para inhabilitar tokens con los que se haya cerrado sesión hasta la expiración del token.
 
@@ -141,7 +160,8 @@ Posibles incrementos: Elaborar un sistema de blacklist de tokens con Redis en el
 5. El usuario acciona el botón de "Guardar nueva contraseña".
 6. El sistema envía una petición de cambio de contraseña.
 7. El sistema valida las contraseñas.
-8. El sistema ejecuta el cambio de contraseña.
+8. El sistema ejecuta el cambio de contraseña y revoca todas las demás sesiones del usuario
+   ([RN-20.5](/docs/logica-de-negocio.md#205-revocación-de-sesión)).
 9. El sistema navega al usuario hasta la página de ver los datos de su perfil.
 10. El sistema muestra un mensaje de "Contraseña modificada correctamente".
 
@@ -154,6 +174,10 @@ Posibles incrementos: Elaborar un sistema de blacklist de tokens con Redis en el
 **Post-condiciones**:
 
 1. El sistema actualiza la contraseña del usuario en el almacenamiento persistente con la nueva contraseña.
+2. Todas las sesiones del usuario quedan revocadas con el motivo `PasswordChanged`, **salvo aquella
+   desde la que se hace el cambio**, que sigue abierta para que el usuario pueda continuar hasta su
+   perfil (pasos 9 y 10). Se aplica
+   [RN-20.5](/docs/logica-de-negocio.md#205-revocación-de-sesión).
 
 ### CU-05 Borrado de cuenta
 
@@ -191,7 +215,7 @@ Posibles incrementos: Elaborar un sistema de blacklist de tokens con Redis en el
 
 **Post-condiciones**:
 
-- Los datos personales y de perfil del usuario quedan eliminados del almacenamiento persistente: su entrada en `users`, sus tokens de sesión, sus suscripciones a puntos de venta, las referencias de los planos que tuviera guardados en [Tu Biblioteca] y sus upvotes. Se aplica [RN-70.2](/docs/logica-de-negocio.md#rn-70-retención-y-borrado-de-datos).
+- Los datos personales y de perfil del usuario quedan eliminados del almacenamiento persistente: su entrada en `users`, sus sesiones y sus tokens de refresco (`sessions` y `refresh_tokens`), sus suscripciones a puntos de venta, las referencias de los planos que tuviera guardados en [Tu Biblioteca] y sus upvotes. Se aplica [RN-70.2](/docs/logica-de-negocio.md#rn-70-retención-y-borrado-de-datos).
 - Las listas de la compra del usuario quedan anonimizadas, no eliminadas: pierden la referencia a su autor y se conservan de forma no atribuible como material estadístico del recomendador por co-ocurrencia. Las que no aportan nada al recomendador se eliminan físicamente, según [RN-70.3](/docs/logica-de-negocio.md#rn-70-retención-y-borrado-de-datos).
 - Los planos creados por el usuario quedan anonimizados, no eliminados: pierden la referencia a su propietario y siguen disponibles para los usuarios que los tuvieran importados en su biblioteca. Nadie puede volver a modificarlos.
 - El sistema no conserva ningún dato que permita volver a relacionar al usuario borrado con las listas y los planos anonimizados.
