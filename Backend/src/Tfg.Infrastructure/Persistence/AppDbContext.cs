@@ -3,6 +3,7 @@ using Tfg.Application.Common.Interfaces;
 using Tfg.Domain.Catalog;
 using Tfg.Domain.PointsOfSale;
 using Tfg.Domain.Pricing;
+using Tfg.Domain.Sessions;
 using Tfg.Domain.ShoppingLists;
 using Tfg.Domain.Users;
 
@@ -17,6 +18,12 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
 {
     /// <inheritdoc />
     public DbSet<User> Users => Set<User>();
+
+    /// <summary>Tabla <c>sessions</c>: las familias de sesión abiertas (RN-20.3).</summary>
+    public DbSet<Session> Sessions => Set<Session>();
+
+    /// <summary>Tabla <c>refresh_tokens</c>: los eslabones de la rotación (RN-20.4).</summary>
+    public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
 
     /// <summary>Tabla <c>catalog_items</c>: los conceptos del catálogo.</summary>
     public DbSet<CatalogItem> CatalogItems => Set<CatalogItem>();
