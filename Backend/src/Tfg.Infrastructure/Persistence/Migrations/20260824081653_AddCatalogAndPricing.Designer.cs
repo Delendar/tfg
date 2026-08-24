@@ -13,7 +13,7 @@ using Tfg.Infrastructure.Persistence;
 namespace Tfg.Infrastructure.Persistence.Migrations
 {
     [DbContext(typeof(AppDbContext))]
-    [Migration("20260823235616_AddCatalogAndPricing")]
+    [Migration("20260824081653_AddCatalogAndPricing")]
     partial class AddCatalogAndPricing
     {
         /// <inheritdoc />
@@ -523,7 +523,7 @@ namespace Tfg.Infrastructure.Persistence.Migrations
                     b.HasOne("Tfg.Domain.PointsOfSale.Site", null)
                         .WithMany()
                         .HasForeignKey("SiteId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_site_products_sites_site_id");
                 });

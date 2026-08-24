@@ -42,10 +42,13 @@ public class SiteProductConfiguration : IEntityTypeConfiguration<SiteProduct>
         builder.Property(p => p.CurrentPrice).HasPrecision(10, 2);
         builder.Property(p => p.CurrentPricePerUnit).HasPrecision(10, 4);
 
+        // RESTRICT y no CASCADE: borrar un sitio arrastraría sus ofertas y, con
+        // ellas, todo su histórico de precios. El dato crudo no se descarta,
+        // así que retirar una cadena tiene que ser una decisión explícita.
         builder.HasOne<Site>()
             .WithMany()
             .HasForeignKey(p => p.SiteId)
-            .OnDelete(DeleteBehavior.Cascade);
+            .OnDelete(DeleteBehavior.Restrict);
 
         // El emparejamiento se deshace, no arrastra la oferta: el dato crudo se
         // conserva siempre.

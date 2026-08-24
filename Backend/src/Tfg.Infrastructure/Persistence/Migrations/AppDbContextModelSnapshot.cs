@@ -520,7 +520,7 @@ namespace Tfg.Infrastructure.Persistence.Migrations
                     b.HasOne("Tfg.Domain.PointsOfSale.Site", null)
                         .WithMany()
                         .HasForeignKey("SiteId")
-                        .OnDelete(DeleteBehavior.Cascade)
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_site_products_sites_site_id");
                 });

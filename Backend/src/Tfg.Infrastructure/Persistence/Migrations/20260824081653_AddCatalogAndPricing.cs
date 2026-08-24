@@ -135,7 +135,7 @@ namespace Tfg.Infrastructure.Persistence.Migrations
                         column: x => x.site_id,
                         principalTable: "sites",
                         principalColumn: "site_id",
-                        onDelete: ReferentialAction.Cascade);
+                        onDelete: ReferentialAction.Restrict);
                 });
 
             migrationBuilder.CreateTable(
