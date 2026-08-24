@@ -260,7 +260,8 @@ Backend/
 │   └── Tfg.Api.IntegrationTests/   # WebApplicationFactory sobre PostgreSQL
 │
 └── scripts/
-    └── verificacion-esquema.sql    # Comprueba el esquema del catálogo y los precios con datos de prueba
+    ├── verificacion-esquema.sql    # Comprueba el esquema del catálogo y los precios con datos de prueba
+    └── verificacion-sesiones.sql   # Comprueba el canje, la rotación, la revocación y la purga
 ```
 
 ### Reglas de organización
