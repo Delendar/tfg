@@ -625,7 +625,36 @@ builder.HasIndex(t => t.Label, "ix_catalog_terms_label_trgm")
   `b.HasIndex(new[] { "Label" }, "ix_catalog_terms_label_trgm").HasDatabaseName("ix_catalog_terms_label1")`.
 - El nombre de modelo solo hace falta cuando hay más de un índice sobre las mismas propiedades. En
   `SiteProductConfiguration`, `HasIndex(p => p.ItemId).HasDatabaseName("ix_site_products_item_id_matched")`
-  no lo lleva porque ahí se busca reconfigurar el índice que la convención crea para la clave ajena.
+  no lo lleva porque ahí solo se reconfigura el índice que la convención ya crea para la FK.
+
+## Npgsql: mapeo de tipos a jsonb
+
+### `EnableDynamicJson()`: opt-in para serializar tipos arbitrarios a jsonb
+
+Npgsql 9 no serializa tipos arbitrarios a `jsonb` de forma predeterminada. Al guardar
+un objeto con propiedades `Dictionary<string, string>` mapeadas a `jsonb`, lanza en
+tiempo de ejecución ``System.NotSupportedException: Type 'Dictionary`2' required
+dynamic JSON serialization, which requires an explicit opt-in``; la compilación
+es limpia.
+
+La solución está en `Backend/src/Tfg.Infrastructure/DependencyInjection.cs`:
+
+```csharp
+services.AddDbContext<AppDbContext>(options => options
+    .UseNpgsql(connectionString, npgsql => npgsql
+        .ConfigureDataSource(dataSource => dataSource.EnableDynamicJson()))
+    .UseSnakeCaseNamingConvention());
+```
+
+`EnableDynamicJson()` es un método de `NpgsqlDataSourceBuilder` (paquete `Npgsql` 9.0.3),
+no de `NpgsqlDbContextOptionsBuilder`. El enganche que vincula la configuración de EF
+Core con la del proveedor ADO.NET es `ConfigureDataSource(Action<NpgsqlDataSourceBuilder>)`,
+que aporta `Npgsql.EntityFrameworkCore.PostgreSQL` (9.0.4).
+
+La documentación de `ConfigureDataSource` advierte que sus cambios no se rastrean por EF Core:
+si esta acción está escrita en varios sitios con distinta configuración, EF resuelve un
+único origen de datos. Soluciones válidas: que el lambda sea idéntico siempre, o construir
+el `NpgsqlDataSource` a mano y pasarlo a `UseNpgsql(dataSource)`. No genera migración.
 
 ## Color: contraste, WCAG y OKLCH
 
