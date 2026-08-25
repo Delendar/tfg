@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Tfg.Application.Common.Interfaces;
 using Tfg.Domain.Catalog;
+using Tfg.Domain.Layouts;
 using Tfg.Domain.PointsOfSale;
 using Tfg.Domain.Pricing;
 using Tfg.Domain.Sessions;
@@ -54,6 +55,21 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
 
     /// <summary>Tabla <c>shopping_list_items</c>: los ítems de cada lista.</summary>
     public DbSet<ShoppingListItem> ShoppingListItems => Set<ShoppingListItem>();
+
+    /// <summary>Tabla <c>layouts</c>: los planos de distribución.</summary>
+    public DbSet<Layout> Layouts => Set<Layout>();
+
+    /// <summary>Tabla <c>user_layouts</c>: los planos de [Tu Biblioteca].</summary>
+    public DbSet<UserLayout> UserLayouts => Set<UserLayout>();
+
+    /// <summary>Tabla <c>pois</c>: los locales físicos con plano vinculable.</summary>
+    public DbSet<Poi> Pois => Set<Poi>();
+
+    /// <summary>Tabla <c>poi_layouts</c>: las vinculaciones plano-POI (RN-40.1).</summary>
+    public DbSet<PoiLayout> PoiLayouts => Set<PoiLayout>();
+
+    /// <summary>Tabla <c>upvotes</c>: los votos a una vinculación (RN-40.2).</summary>
+    public DbSet<Upvote> Upvotes => Set<Upvote>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
