@@ -217,7 +217,9 @@ Posibles incrementos: Elaborar un sistema de blacklist de tokens con Redis en el
 
 - Los datos personales y de perfil del usuario quedan eliminados del almacenamiento persistente: su entrada en `users`, sus sesiones y sus tokens de refresco (`sessions` y `refresh_tokens`), sus suscripciones a puntos de venta, las referencias de los planos que tuviera guardados en [Tu Biblioteca] y sus upvotes. Se aplica [RN-70.2](/docs/logica-de-negocio.md#rn-70-retención-y-borrado-de-datos).
 - Las listas de la compra del usuario quedan anonimizadas, no eliminadas: pierden la referencia a su autor y se conservan de forma no atribuible como material estadístico del recomendador por co-ocurrencia. Las que no aportan nada al recomendador se eliminan físicamente, según [RN-70.3](/docs/logica-de-negocio.md#rn-70-retención-y-borrado-de-datos).
-- Los planos creados por el usuario quedan anonimizados, no eliminados: pierden la referencia a su propietario y siguen disponibles para los usuarios que los tuvieran importados en su biblioteca. Nadie puede volver a modificarlos.
+- Los planos creados por el usuario quedan anonimizados, no eliminados: pierden la referencia a su propietario y su descripción, y siguen disponibles para los usuarios que los tuvieran importados en su biblioteca. Nadie puede volver a modificarlos, vincularlos ni publicarlos. Se aplica [RN-30.1](/docs/logica-de-negocio.md#301-propiedad-y-edición-de-un-plano).
+- Se exceptúan de la anonimización, y se eliminan físicamente, los borradores del usuario y sus planos no publicados que ningún otro usuario tenga en su biblioteca: sin propietario no aparecerían en ninguna consulta del sistema, así que anonimizarlos solo dejaría filas invisibles. Se aplica [RN-70.1](/docs/logica-de-negocio.md#701-anonimización-como-mínimo-exigible).
+- Los votos del usuario se eliminan y el número de votos de las vinculaciones afectadas baja en consecuencia. Se aplica [RN-40.2](/docs/logica-de-negocio.md#402-upvote-único-por-usuario-y-par).
 - El sistema no conserva ningún dato que permita volver a relacionar al usuario borrado con las listas y los planos anonimizados.
 - De forma general, y para los datos que se añadan al sistema en el futuro, cuando el borrado de un dato del usuario no sea posible sin destruir información que el sistema necesita conservar se aplica la anonimización como requisito mínimo. Se aplica [RN-70.1](/docs/logica-de-negocio.md#rn-70-retención-y-borrado-de-datos).
 
@@ -250,77 +252,356 @@ Posibles incrementos: Elaborar un sistema de blacklist de tokens con Redis en el
 
 ## Planos
 
-### Creación de un plano
+### CU-07 Creación de un plano
 
-Filosofía `ID First` de forma que se asegure al usuario un autoguardado en caso de salirse de la interfaz antes de lo esperado.
+**ID**: CU-07
+**Nombre**: Creación de un plano
+**Actor principal**: Cliente (usuario autenticado)
+**Descripción**: El usuario crea un plano nuevo y vacío. Se sigue la filosofía «ID First»: la fila se crea al entrar al editor, de forma que el autoguardado esté disponible desde el primer trazo aunque el usuario abandone la interfaz antes de lo esperado.
 
-Pre-condiciones:
+**Pre-condiciones**:
 
-1. El usuario tiene una sesión activa. El usuario posee un token JWT válido y vivo con el que autenticarse.
+1. El usuario está autenticado con una sesión activa.
 
-Flujo:
+**Flujo principal**:
 
-1. El usuario accede a la interfaz de edición de planos mediante una acción de crear un nuevo plano (e.j. boton).
-2. Se envía al servidor la petición de crear una nueva entrada para el plano en la base de datos. Datos del plano vacíos, fecha de creación al momento y parámetro `IsActive` a FALSE. Se devuelve al frontend el ID del plano para permitir el autoguardado en edición.
+1. El usuario acciona el botón de crear un plano nuevo, desde [Tu Biblioteca] o desde el menú de navegación.
+2. El sistema crea, en una única transacción, la fila del plano —contenido vacío, nombre por defecto, dimensiones de cuadrícula por defecto, `creation_date` y `update_date` al instante actual, `is_active` = FALSE e `is_published` = FALSE— y su referencia en [Tu Biblioteca] a nombre del usuario. Se aplica [RN-30.2](/docs/logica-de-negocio.md#302-ciclo-de-vida-de-un-plano).
+3. El sistema devuelve al frontend el identificador del plano.
+4. El sistema muestra la interfaz de edición con un plano vacío. A partir de este punto el autoguardado envía cada cambio contra ese identificador.
+5. El usuario acciona el botón "Guardar".
+6. El sistema actualiza el plano a `is_active` = TRUE.
+7. El sistema muestra el mensaje "Plano guardado".
 
-Alternativa 1:
-3. El usuario decide guardar manualmente el plano (e.j. botón GUARDAR) por lo que se envía al sistema una actualización para esa nueva entrada activar el plano `IsActive` > TRUE.
+**Flujos alternativos**:
 
-Post-condiciones:
+5a. El usuario abandona la interfaz de edición sin guardar.
+6a. El plano queda con `is_active` = FALSE y lo elimina la purga diaria pasado un día, según [RN-30.3](/docs/logica-de-negocio.md#303-purga-de-borradores).
 
-1. El plano debe de estar registrado y guardado en las bases de datos del sistema.
-2. La relación entre el plano y el usuario debe de estar guardada en la tabla que lo refleje.
+**Post-condiciones**:
 
-### Edición de un plano propio
+- El plano queda registrado en el almacenamiento persistente y su relación con el usuario queda registrada en [Tu Biblioteca].
+- El propietario del plano es el usuario que lo creó, y es el único que puede modificarlo, vincularlo o publicarlo. Se aplica [RN-30.1](/docs/logica-de-negocio.md#301-propiedad-y-edición-de-un-plano).
+- El plano no es visible para ningún otro usuario mientras no se publique.
 
-Pre-condiciones: se ha iniciado sesión + se ha accedido a un plano guardado A
+### CU-08 Edición de un plano propio
 
-Flujo directo:
-Se accederá a la interfaz de edición de un plano en la cual el plano base de la interfaz será el plano A accedido por el usuario.
+**ID**: CU-08
+**Nombre**: Edición de un plano propio
+**Actor principal**: Cliente (usuario autenticado y propietario del plano)
+**Descripción**: El usuario modifica el contenido o los metadatos de un plano del que es propietario.
 
-Post-condiciones:
+**Pre-condiciones**:
 
-1. el plano en al que se realizaron modificaciones se guardará actualizado en la biblioteca del usuario.
-2. si el plano estaba registrado en las bases de datos en la nube como un plano guardado y accesible a otros usuarios, entonces al modificarlo y guardarlo también se actualizará en los registro de la nube con las nuevas modificaciones
+1. El usuario está autenticado con una sesión activa.
+2. El usuario ha accedido a un plano guardado del que es propietario.
 
-### Edición de un plano de terceros (fork de un plano en la nube)
+**Flujo principal**:
 
-### Guardado de un plano a [Tu Biblioteca]
+1. El usuario acciona la opción de editar el plano.
+2. El sistema comprueba que el usuario es el propietario, según [RN-30.1](/docs/logica-de-negocio.md#301-propiedad-y-edición-de-un-plano).
+3. El sistema muestra la interfaz de edición con el plano cargado.
+4. El usuario modifica el contenido del plano, su nombre, su descripción o las dimensiones de la cuadrícula.
+5. El sistema guarda los cambios y actualiza la fecha de última actualización.
 
-### Subida de un plano al repositorio público en la nube
+**Flujos alternativos**:
 
-### Acceso a [Tu Biblioteca]
+2a. El usuario no es el propietario del plano.
+3a. El sistema no ofrece la edición sino la copia, según [CU-09](#cu-09-fork-de-un-plano-de-terceros).
 
-Pre-condiciones:
+2b. El plano está anonimizado porque su propietario borró su cuenta.
+3b. El sistema no ofrece la edición sino la copia, por el mismo motivo: un plano sin propietario no lo modifica nadie.
 
-1. se ha iniciado sesión
+**Post-condiciones**:
 
-Flujo directo:
-Mediante una acción (i.e. click) se accederá a una pantalla en la cual se expongan los planos guardados por el usuario, tanto propios como de terceros. En esa lista se podrá acceder a: visualización, modificación, guardado en nube (registro de un plano en las bases de datos de la nube para acceso a otros), o eliminación.
+- El plano queda actualizado en el almacenamiento persistente y en [Tu Biblioteca] del usuario.
+- Si el plano estaba publicado, el cambio es inmediatamente visible para todos los usuarios que lo tengan importado y en el listado de los POIs a los que está vinculado. No hay copias que sincronizar: un plano es una única fila.
 
-Post-condiciones:
+### CU-09 Fork de un plano de terceros
 
-1. se presenta al usuario una pantalla en la cual sea capaz de ver la lista de planos con las acciones posibles descritas
+**ID**: CU-09
+**Nombre**: Fork de un plano de terceros
+**Actor principal**: Cliente (usuario autenticado, no propietario del plano)
+**Descripción**: El usuario adapta a sus necesidades un plano importado de otro usuario. El sistema no modifica el original: crea una copia de la que el usuario pasa a ser propietario.
 
-### Acceso/visualizacion de un plano
+**Pre-condiciones**:
 
-Pre-condiciones:
+1. El usuario está autenticado con una sesión activa.
+2. El usuario tiene en [Tu Biblioteca] un plano del que no es propietario.
 
-1. se ha iniciado sesión
+**Flujo principal**:
 
-Flujo directo:
-Con la lista de planos guardados accesibles por el usuario se permitirá acceder mediante una acción (como un click) a la visualización del plano.
+1. El usuario acciona la opción de editar el plano ajeno.
+2. El sistema muestra el mensaje "Este plano es de otro usuario. Al editarlo se creará una copia tuya y el original dejará de estar en tu biblioteca." con las opciones "Crear mi copia" y "Cancelar".
+3. El usuario acciona "Crear mi copia".
+4. El sistema crea, en una única transacción, un plano nuevo con el contenido, el nombre, la descripción y las dimensiones copiados del original, con el usuario como propietario, con la procedencia apuntando al plano original, `is_active` = TRUE e `is_published` = FALSE; y actualiza la referencia de [Tu Biblioteca] del usuario para que apunte a la copia. Se aplica [RN-30.4](/docs/logica-de-negocio.md#304-fork-de-un-plano-ajeno).
+5. El sistema muestra la interfaz de edición con la copia cargada.
 
-Post-condiciones:
+**Flujos alternativos**:
 
-1. se presenta al usuario una pantalla en la cual sea capaz de visualizar el plano
+3a. El usuario acciona "Cancelar".
+4a. El sistema aborta el proceso sin modificaciones y vuelve a la visualización del plano original.
 
-### Creación de un plano (Acceso a [Tu Biblioteca] + Acceso a interfaz de )
+**Post-condiciones**:
 
-Pre-condiciones: se ha iniciado sesión + se ha accedido a [Tu Biblioteca]
+- Existe un plano nuevo cuyo propietario es el usuario, con la procedencia registrada.
+- La copia no hereda las vinculaciones ni los votos del original: todavía no la ha valorado nadie.
+- El plano original conserva intactos su propietario, sus vinculaciones y sus votos.
+- El usuario deja de tener el original en [Tu Biblioteca] y pasa a tener su copia. Puede volver a importar el original más adelante, según [CU-12](#cu-12-importación-de-un-plano-a-tu-biblioteca).
 
-Flujo directo:
-Se accederá a la interfaz de edición de un plano en la cual el plano base será un plano vacío.
+### CU-10 Vinculación de un plano a un POI
+
+**ID**: CU-10
+**Nombre**: Vinculación de un plano a un POI
+**Actor principal**: Cliente (usuario autenticado y propietario del plano)
+**Descripción**: El usuario declara a qué punto de venta real corresponde un plano suyo, localizándolo en el mapa embebido de Google Maps o escribiendo su dirección.
+
+**Pre-condiciones**:
+
+1. El usuario está autenticado con una sesión activa.
+2. El usuario es el propietario de un plano guardado.
+
+**Flujo principal**:
+
+1. El usuario acciona la opción de vincular el plano.
+2. El sistema muestra un mapa embebido de Google Maps y un buscador.
+3. El usuario localiza el punto de venta y lo selecciona.
+4. El sistema comprueba si el punto de venta ya está registrado por su identificador de Google Maps.
+5. El sistema registra el punto de venta si no existía, con su nombre, sus coordenadas y su dirección.
+6. El sistema crea la vinculación entre el plano y el punto de venta. Se aplica [RN-40.1](/docs/logica-de-negocio.md#401-vinculación-de-un-plano-a-un-poi).
+7. El sistema muestra el mensaje "Plano vinculado a <nombre del punto de venta>".
+
+**Flujos alternativos**:
+
+3a. El usuario no localiza el punto de venta en el mapa.
+4a. El sistema le ofrece un formulario con los campos de la dirección por separado —nombre del sitio, calle, número, piso, localidad, provincia y código postal— y, opcionalmente, unas coordenadas aproximadas.
+5a. El usuario rellena al menos el nombre del sitio y la dirección, y el flujo continúa en el paso 5.
+
+6b. El plano ya estaba vinculado a ese punto de venta.
+7b. El sistema rechaza la operación como conflicto y muestra el mensaje "Este plano ya está vinculado a ese punto de venta.".
+
+**Post-condiciones**:
+
+- Existe una vinculación entre el plano y el punto de venta, con cero votos.
+- La vinculación no hace visible el plano: para eso hace falta publicarlo, según [CU-11](#cu-11-publicación-de-un-plano).
+- Al desvincular, si era la última vinculación de un plano publicado, el plano deja de estar publicado en la misma transacción. Se aplica [RN-30.5](/docs/logica-de-negocio.md#305-requisito-de-publicación).
+
+### CU-11 Publicación de un plano
+
+**ID**: CU-11
+**Nombre**: Publicación de un plano
+**Actor principal**: Cliente (usuario autenticado y propietario del plano)
+**Descripción**: El usuario sube al repositorio público un plano suyo para que otros usuarios puedan encontrarlo, verlo e importarlo.
+
+**Pre-condiciones**:
+
+1. El usuario está autenticado con una sesión activa.
+2. El usuario es el propietario de un plano guardado.
+
+**Flujo principal**:
+
+1. El usuario acciona la opción de publicar el plano.
+2. El sistema comprueba que el plano tiene al menos un punto de venta vinculado, según [RN-30.5](/docs/logica-de-negocio.md#305-requisito-de-publicación).
+3. El sistema muestra el mensaje "Al publicar, este plano será visible para cualquier usuario en la ficha de los puntos de venta vinculados." con las opciones "Publicar" y "Cancelar".
+4. El usuario acciona "Publicar".
+5. El sistema marca el plano como publicado.
+6. El sistema muestra el mensaje "Plano publicado".
+
+**Flujos alternativos**:
+
+2a. El plano no tiene ningún punto de venta vinculado.
+3a. El sistema rechaza la publicación y muestra el mensaje "Antes de publicar, vincula el plano a al menos un punto de venta.", con acceso directo a [CU-10](#cu-10-vinculación-de-un-plano-a-un-poi).
+
+4b. El usuario acciona "Cancelar".
+5b. El sistema aborta el proceso sin modificaciones.
+
+**Post-condiciones**:
+
+- El plano aparece en el listado de todos los puntos de venta a los que está vinculado.
+- El plano sigue siendo modificable únicamente por su propietario. Se aplica [RN-30.1](/docs/logica-de-negocio.md#301-propiedad-y-edición-de-un-plano).
+- Los cambios posteriores del propietario son inmediatamente visibles para todos.
+
+### CU-12 Importación de un plano a [Tu Biblioteca]
+
+**ID**: CU-12
+**Nombre**: Importación de un plano a [Tu Biblioteca]
+**Actor principal**: Cliente (usuario autenticado)
+**Descripción**: El usuario guarda en [Tu Biblioteca] un plano publicado por otro usuario, para tenerlo a mano sin tener que buscarlo cada vez.
+
+**Pre-condiciones**:
+
+1. El usuario está autenticado con una sesión activa.
+2. El usuario está viendo un plano publicado del que no es propietario.
+
+**Flujo principal**:
+
+1. El usuario acciona la opción de guardar el plano en [Tu Biblioteca].
+2. El sistema crea la referencia entre el usuario y el plano, con la fecha de guardado al instante actual.
+3. El sistema muestra el mensaje "Plano guardado en tu biblioteca".
+
+**Flujos alternativos**:
+
+2a. El usuario ya tenía el plano en [Tu Biblioteca].
+3a. El sistema no crea nada y muestra el mensaje "Este plano ya está en tu biblioteca.".
+
+**Post-condiciones**:
+
+- El plano aparece en [Tu Biblioteca] del usuario, marcado como importado y no como propio.
+- **No se duplica el plano**: se crea una referencia al plano del autor. Las correcciones posteriores del autor llegan a todos los que lo tengan importado.
+- El usuario puede ver el plano, vincularle una lista de la compra y calcular rutas sobre él, pero no editarlo. Si intenta editarlo, se le ofrece la copia de [CU-09](#cu-09-fork-de-un-plano-de-terceros).
+
+### CU-13 Borrado de un plano de [Tu Biblioteca]
+
+**ID**: CU-13
+**Nombre**: Borrado de un plano de [Tu Biblioteca]
+**Actor principal**: Cliente (usuario autenticado)
+**Descripción**: El usuario quita un plano de [Tu Biblioteca]. El plano se elimina del sistema solo si nadie más puede llegar a él.
+
+**Pre-condiciones**:
+
+1. El usuario está autenticado con una sesión activa.
+2. El usuario tiene el plano en [Tu Biblioteca].
+
+**Flujo principal**:
+
+1. El usuario acciona la opción de quitar el plano de su biblioteca.
+2. El sistema muestra el mensaje "¿Quitar este plano de tu biblioteca?" con las opciones "Sí, quitarlo" y "Cancelar". La opción "Cancelar" es el botón predeterminado para la navegación por teclado.
+3. El usuario acciona "Sí, quitarlo".
+4. El sistema elimina la referencia entre el usuario y el plano. Se aplica [RN-70.5](/docs/logica-de-negocio.md#705-borrado-de-un-plano-de-la-biblioteca).
+5. El sistema muestra el mensaje "Plano quitado de tu biblioteca".
+
+**Flujos alternativos**:
+
+2a. El usuario es el propietario del plano y el plano no está publicado.
+3a. El sistema muestra el mensaje "Eres el autor de este plano y no está publicado: al quitarlo de tu biblioteca se eliminará del sistema. Esta acción es irreversible." con las opciones "Sí, eliminarlo" y "Cancelar".
+4a. Si nadie más tiene el plano en su biblioteca, el sistema elimina físicamente el plano junto con sus vinculaciones y los votos de estas.
+
+3b. El usuario acciona "Cancelar".
+4b. El sistema aborta el proceso sin modificaciones.
+
+**Post-condiciones**:
+
+- El plano deja de aparecer en [Tu Biblioteca] del usuario.
+- Si el plano era del usuario y estaba publicado, sobrevive con su propietario intacto: otros usuarios pueden tenerlo importado o llegar a él desde el listado de un punto de venta.
+- Si el plano era de otro usuario, no se toca en absoluto.
+
+### CU-14 Acceso a [Tu Biblioteca]
+
+**ID**: CU-14
+**Nombre**: Acceso a [Tu Biblioteca]
+**Actor principal**: Cliente (usuario autenticado)
+**Descripción**: El usuario accede a la lista de los planos que tiene guardados, tanto propios como importados de terceros.
+
+**Pre-condiciones**:
+
+1. El usuario está autenticado con una sesión activa.
+
+**Flujo principal**:
+
+1. El usuario selecciona la opción de [Tu Biblioteca] en el menú de navegación.
+2. El sistema recupera los planos guardados por el usuario, ordenados por fecha de guardado descendente.
+3. El sistema muestra la lista con el nombre de cada plano, su fecha de última actualización, si es propio o importado y si está publicado.
+
+**Flujos alternativos**:
+
+2a. Si la sesión del usuario ha caducado mientras intentaba entrar, el sistema lo redirige al Login con el mensaje "Sesión expirada".
+
+2b. El usuario no tiene ningún plano guardado.
+3b. El sistema muestra un estado vacío con acceso directo a la creación de un plano, según [CU-07](#cu-07-creación-de-un-plano).
+
+**Post-condiciones**:
+
+- Se presenta al usuario la lista de sus planos con las acciones posibles sobre cada uno: visualización ([CU-15](#cu-15-acceso-y-visualización-de-un-plano)), edición ([CU-08](#cu-08-edición-de-un-plano-propio)) o copia ([CU-09](#cu-09-fork-de-un-plano-de-terceros)), vinculación ([CU-10](#cu-10-vinculación-de-un-plano-a-un-poi)), publicación ([CU-11](#cu-11-publicación-de-un-plano)) y borrado ([CU-13](#cu-13-borrado-de-un-plano-de-tu-biblioteca)).
+- Los borradores sin guardar no aparecen en la lista.
+
+### CU-15 Acceso y visualización de un plano
+
+**ID**: CU-15
+**Nombre**: Acceso y visualización de un plano
+**Actor principal**: Cliente (usuario autenticado)
+**Descripción**: El usuario visualiza un plano al que tiene acceso, sea de [Tu Biblioteca] o el listado de un punto de venta.
+
+**Pre-condiciones**:
+
+1. El usuario está autenticado con una sesión activa.
+2. El plano está en [Tu Biblioteca] del usuario o está publicado.
+
+**Flujo principal**:
+
+1. El usuario acciona el plano en la lista desde la que ha llegado a él.
+2. El sistema recupera el plano, sus dimensiones de cuadrícula y el nombre de su autor.
+3. El sistema muestra el plano dibujado sobre la cuadrícula de sus dimensiones.
+
+**Flujos alternativos**:
+
+2a. El plano ha dejado de existir mientras el usuario lo tenía en pantalla.
+3a. El sistema muestra el mensaje "Este plano ya no está disponible." y devuelve al usuario a la lista de la que venía.
+
+**Post-condiciones**:
+
+- Se presenta al usuario una pantalla en la que puede visualizar el plano.
+- Las acciones ofrecidas dependen de si el usuario es el propietario, según [RN-30.1](/docs/logica-de-negocio.md#301-propiedad-y-edición-de-un-plano).
+
+### CU-16 Listado de planos de un POI
+
+**ID**: CU-16
+**Nombre**: Listado de planos de un POI
+**Actor principal**: Cliente (usuario autenticado)
+**Descripción**: El usuario explora los planos que el sistema tiene registrados para un punto de venta concreto, ordenados por valoración.
+
+**Pre-condiciones**:
+
+1. El usuario está autenticado con una sesión activa.
+
+**Flujo principal**:
+
+1. El usuario localiza un punto de venta en el mapa embebido de Google Maps y lo selecciona.
+2. El sistema recupera los planos publicados vinculados a ese punto de venta, ordenados por número de votos descendente.
+3. El sistema muestra la lista con el nombre de cada plano, su número de votos y si el usuario ya lo ha votado.
+
+**Flujos alternativos**:
+
+2a. El punto de venta no tiene ningún plano publicado, o no está registrado en el sistema.
+3a. El sistema muestra un estado vacío indicando que todavía no hay planos para ese punto de venta.
+
+**Post-condiciones**:
+
+- Se presenta al usuario la lista de planos disponibles para ese punto de venta, desde la que puede visualizarlos ([CU-15](#cu-15-acceso-y-visualización-de-un-plano)), importarlos ([CU-12](#cu-12-importación-de-un-plano-a-tu-biblioteca)) y valorarlos ([CU-17](#cu-17-upvote-y-retirada-de-upvote)).
+- Solo aparecen los planos publicados. Se aplica [RN-30.2](/docs/logica-de-negocio.md#302-ciclo-de-vida-de-un-plano).
+
+### CU-17 Upvote y retirada de upvote
+
+**ID**: CU-17
+**Nombre**: Upvote y retirada de upvote
+**Actor principal**: Cliente (usuario autenticado)
+**Descripción**: El usuario valora lo preciso que es un plano para un punto de venta concreto, y puede retirar su valoración.
+
+**Pre-condiciones**:
+
+1. El usuario está autenticado con una sesión activa.
+2. El usuario está viendo el listado de planos de un punto de venta o un plano llegado desde él.
+
+**Flujo principal**:
+
+1. El usuario acciona el botón de voto sobre un plano del listado.
+2. El sistema comprueba que el usuario no es el propietario del plano, según [RN-40.3](/docs/logica-de-negocio.md#403-un-usuario-no-vota-su-propio-plano).
+3. El sistema registra el voto e incrementa en uno el número de votos de esa vinculación, en la misma transacción. Se aplica [RN-40.2](/docs/logica-de-negocio.md#402-upvote-único-por-usuario-y-par).
+4. El sistema muestra el botón en estado votado con el recuento actualizado.
+
+**Flujos alternativos**:
+
+1a. El usuario acciona el botón de voto sobre un plano que ya había votado.
+2a. El sistema elimina el voto y decrementa en uno el número de votos de esa vinculación, en la misma transacción.
+3a. El sistema muestra el botón en estado no votado con el recuento actualizado.
+
+2b. El usuario es el propietario del plano.
+3b. El sistema no ofrece el botón de voto sobre sus propios planos.
+
+**Post-condiciones**:
+
+- El voto queda registrado o retirado, y el número de votos de la vinculación refleja el número real de votos.
+- El voto es por par plano-punto de venta y no por plano: el mismo plano puede estar votado por el usuario en un punto de venta y no en otro.
+- Si el usuario borra su cuenta, sus votos se eliminan y los recuentos bajan en consecuencia. Se aplica [RN-70.2](/docs/logica-de-negocio.md#702-borrado-de-cuenta).
 
 ## No implementar
 
