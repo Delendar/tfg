@@ -1296,38 +1296,36 @@ si el esquema estuviera mal diseñado, se descubre aquí y no después de haber 
 
 ## La etapa 2
 
-Se escribe **cuando toque ejecutarla**, y no ahora, porque depende de decisiones que no están
-tomadas. Su contenido:
+Se escribe **cuando toque ejecutarla**, y no ahora. Las tres decisiones de las que dependía ya
+están tomadas: quedan recogidas más abajo. Su contenido:
 
 | Bloque | Qué lleva |
 |---|---|
 | Puerto de tokens | Generación del secreto y hash SHA-256, en `Application` con implementación en `Infrastructure/Identity/`, al lado de `Argon2PasswordHasher`. Test obligatorio de RN-SEG-02 |
 | Emisión de JWT | `ITokenService`, la firma con `Jwt:Secret` y el `TODO` de JWT que hoy está comentado en `Program.cs` |
 | Manejadores | `LoginUser` (CU-02), el refresco (RN-20.4), `Logout` (CU-03) y la revocación de RN-20.5 en `ChangePassword` (CU-04). Los dos `DbSet` suben aquí a `IAppDbContext` |
-| Controlador | `AuthController` con los *endpoints* de login, refresco y cierre de sesión, y los errores en el formato de EC-50.1 |
-| Purga | RN-70.4 dentro del `BackgroundService` |
-| Cliente | El *single-flight* de refresco en la capa de TanStack Query |
+| Controlador | `AuthController` con los *endpoints* de login, refresco y cierre de sesión, la cookie `HttpOnly` del token de refresco, y los errores en el formato de EC-50.1 |
+| Cliente | El *single-flight* de refresco en la capa de TanStack Query, el *proxy* de Vite y `useAuthStore` sin token persistido |
 
-**Tres cosas hay que decidir antes de poder escribir ese plan.** Las tres son tuyas, no mías:
-EC-80.2 me prohíbe inventarme reglas de negocio que falten.
+La purga de RN-70.4 **no entra en la etapa 2**: ver la tercera decisión.
 
-1. **El transporte del token de refresco: cookie `HttpOnly` o cuerpo de la respuesta.** La
-   especificación de diseño lo deja fuera de alcance a propósito. No afecta al esquema —por eso la
-   etapa 1 puede ejecutarse ya— pero decide la forma de los *endpoints*, y tiene implicaciones
-   opuestas: la cookie protege frente a XSS y obliga a defenderse de CSRF; el cuerpo hace lo
-   contrario. Es la primera pregunta de esa sesión de diseño.
-2. **Dónde viven los tests de `Infrastructure`.** Hoy ningún proyecto de test referencia a
-   `Tfg.Infrastructure`, así que el test obligatorio de RN-SEG-02 no tiene dónde ir. **Y esto ya es
-   deuda, no un problema nuevo**: EC-60.1 exige test del parseo de la cadena PHC,
-   `Argon2PasswordHasher` vive en `Infrastructure` y ese test tampoco existe. Las salidas son un
-   cuarto proyecto de test o probar a través de `Tfg.Api.IntegrationTests`; `file_structure.md`
-   fija hoy tres proyectos, así que cambiarlo es decisión tuya.
-3. **El orden respecto a los planes del catálogo.** La purga de RN-70.4 vive dentro del
-   `BackgroundService` del escaneo de precios, que no existe: llega en el plan 3 de aquella serie.
-   O la etapa 2 espera a ese plan, o crea el `BackgroundService` por su cuenta —lo que duplicaría
-   una decisión de arquitectura—, o la purga se aplaza y se ejecuta a mano mientras tanto. Mi
-   recomendación es aplazar solo la purga: es lo único de la etapa 2 que depende de ese plan, y una
-   tabla de sesiones sin purgar durante unas semanas no rompe nada.
+**Las tres decisiones que faltaban, tomadas el 25/08/2026:**
+
+1. **El transporte del token de refresco: cookie `HttpOnly`.** El token de acceso sigue viajando en
+   el cuerpo de la respuesta y residiendo solo en memoria del cliente, porque tiene que escribirse
+   en la cabecera `Authorization`. La justificación, los atributos de la cookie y las consecuencias
+   —el *proxy* de Vite en desarrollo, y que `useAuthStore` no persista ningún token— están en
+   [stack_tech.md](/docs/stack_tech.md#transporte-del-token-de-refresco).
+2. **Los tests de `Infrastructure` viven en `Tfg.Api.IntegrationTests`.** No se crea un cuarto
+   proyecto. `Tfg.Api` referencia a `Tfg.Infrastructure` para registrar servicios, así que
+   `Argon2PasswordHasher` —que es `public sealed`— ya es alcanzable desde ahí sin tocar ningún
+   `.csproj`. Allí van tanto el test de la cadena PHC que exige EC-60.1 como el de RN-SEG-02. El
+   motivo es el plazo, y que lo que hay que verificar del modelado de datos se verifica con los
+   *scripts* SQL de `Backend/scripts/`, no con tests de C#.
+3. **La purga de RN-70.4 se aplaza al plan 3 del catálogo**, que es el que crea el
+   `BackgroundService` del escaneo de precios. Era lo único de la etapa 2 que dependía de aquella
+   serie, y una tabla de sesiones sin purgar durante unas semanas no rompe nada; mientras tanto, si
+   hiciera falta, el `DELETE` de la purga se ejecuta a mano.
 
 ## Lo que falta para tener modelado todo el proyecto
 

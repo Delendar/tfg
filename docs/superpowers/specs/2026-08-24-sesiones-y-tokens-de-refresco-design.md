@@ -285,7 +285,9 @@ que CU-03 anota como incremento futuro.
 
 - **El transporte del token de refresco** (cookie `HttpOnly` frente a cuerpo de la respuesta con
   almacenamiento en cliente). Es una decisión de la capa de API con implicaciones de CSRF y XSS que
-  no afecta al esquema: se decide al planificar los *endpoints* de autenticación.
+  no afecta al esquema. **Decidida el 25/08/2026**, después de escribir esta especificación: cookie
+  `HttpOnly` para el de refresco y cuerpo de la respuesta para el de acceso, con la justificación y
+  sus consecuencias en [stack_tech.md](/docs/stack_tech.md#transporte-del-token-de-refresco).
 - **Pantalla de sesiones activas** y los metadatos que necesitaría.
 - **Lista negra de JWT de acceso.**
 - **Recuperación de contraseña por correo**, que necesitaría su propia tabla de tokens de un solo
