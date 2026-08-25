@@ -165,3 +165,164 @@ utiles/password-hasher/password-hasher/Program.cs
 .agents/skills/shadcn/rules/forms.md
 .agents/skills/shadcn/rules/icons.md
 .agents/skills/shadcn/rules/styling.md
+docs/memoria/ejemplo-diego/.gitignore
+docs/memoria/ejemplo-diego/2024_TFG_GIS_DiegoGuerreroCarrasco.pdf
+docs/memoria/ejemplo-diego/2024_TFG_GIS_DiegoGuerreroCarrasco.tex
+docs/memoria/ejemplo-diego/LICENSE
+docs/memoria/ejemplo-diego/README.md
+docs/memoria/ejemplo-diego/imagenes/originales/0 - Portada y licencia/Licencia CC40-BY-SA.png
+docs/memoria/ejemplo-diego/imagenes/originales/0 - Portada y licencia/Logotipo URJC.png
+docs/memoria/ejemplo-diego/imagenes/originales/1 - Introducción/TFG1-1-Dashboard.png
+docs/memoria/ejemplo-diego/imagenes/originales/1 - Introducción/TFG1-2-Comparación de ficheros.png
+docs/memoria/ejemplo-diego/imagenes/originales/1 - Introducción/TFG2-1-Dashboard.png
+docs/memoria/ejemplo-diego/imagenes/originales/1 - Introducción/TFG2-2-Página de ayuda para estudiantes.png
+docs/memoria/ejemplo-diego/imagenes/originales/3-2 - Herramientas/Captura del tablero Trello.png
+docs/memoria/ejemplo-diego/imagenes/originales/3-2 - Herramientas/Tablero de Trello exportado.json
+docs/memoria/ejemplo-diego/imagenes/originales/4-2 - Arquitectura/Diagramas/diag1-dominioAltoNivel.png
+docs/memoria/ejemplo-diego/imagenes/originales/4-2 - Arquitectura/Diagramas/diag1-dominioAltoNivel.svg
+docs/memoria/ejemplo-diego/imagenes/originales/4-2 - Arquitectura/Diagramas/diag2-modeloDominioServidor.png
+docs/memoria/ejemplo-diego/imagenes/originales/4-2 - Arquitectura/Diagramas/diag2-modeloDominioServidor.svg
+docs/memoria/ejemplo-diego/imagenes/originales/4-2 - Arquitectura/Diagramas/diag3-mvcServidorEjemplo.png
+docs/memoria/ejemplo-diego/imagenes/originales/4-2 - Arquitectura/Diagramas/diag3-mvcServidorEjemplo.svg
+docs/memoria/ejemplo-diego/imagenes/originales/4-2 - Arquitectura/Diagramas/Diagramas originales StarUML 6.mdj
+docs/memoria/ejemplo-diego/imagenes/originales/4-2 - Arquitectura/Logotipos de tecnologías/Angular.png
+docs/memoria/ejemplo-diego/imagenes/originales/4-2 - Arquitectura/Logotipos de tecnologías/MySQL.png
+docs/memoria/ejemplo-diego/imagenes/originales/4-2 - Arquitectura/Logotipos de tecnologías/Spring.png
+docs/memoria/ejemplo-diego/imagenes/originales/4-2 - Arquitectura/Logotipos de tecnologías/VSCode.png
+docs/memoria/ejemplo-diego/imagenes/originales/4-3 - Implementación/RF-1/RF-1.png
+docs/memoria/ejemplo-diego/imagenes/originales/4-3 - Implementación/RF-10/Original-Contextual.png
+docs/memoria/ejemplo-diego/imagenes/originales/4-3 - Implementación/RF-10/Original-Fondo.png
+docs/memoria/ejemplo-diego/imagenes/originales/4-3 - Implementación/RF-10/RF-10.png
+docs/memoria/ejemplo-diego/imagenes/originales/4-3 - Implementación/RF-10/RF-10.pxd
+docs/memoria/ejemplo-diego/imagenes/originales/4-3 - Implementación/RF-11/Derecha.png
+docs/memoria/ejemplo-diego/imagenes/originales/4-3 - Implementación/RF-11/Derecha.pxd
+docs/memoria/ejemplo-diego/imagenes/originales/4-3 - Implementación/RF-11/Izquierda.png
+docs/memoria/ejemplo-diego/imagenes/originales/4-3 - Implementación/RF-11/Izquierda.pxd
+docs/memoria/ejemplo-diego/imagenes/originales/4-3 - Implementación/RF-11/Original-Derecha.png
+docs/memoria/ejemplo-diego/imagenes/originales/4-3 - Implementación/RF-11/Original-Izquierda.png
+docs/memoria/ejemplo-diego/imagenes/originales/4-3 - Implementación/RF-11/RF-11.png
+docs/memoria/ejemplo-diego/imagenes/originales/4-3 - Implementación/RF-11/RF-11.pxd
+docs/memoria/ejemplo-diego/imagenes/originales/4-3 - Implementación/RF-12/RF-12 - Figura 1/RF-12 - Figura 1.png
+docs/memoria/ejemplo-diego/imagenes/originales/4-3 - Implementación/RF-12/RF-12 - Figura 2/RF-12 - Figura 2.png
+docs/memoria/ejemplo-diego/imagenes/originales/4-3 - Implementación/RF-2/Original.png
+docs/memoria/ejemplo-diego/imagenes/originales/4-3 - Implementación/RF-2/RF-2.png
+docs/memoria/ejemplo-diego/imagenes/originales/4-3 - Implementación/RF-2/RF-2.pxd
+docs/memoria/ejemplo-diego/imagenes/originales/4-3 - Implementación/RF-3/RF-3 - Figura 1/Antiguo.png
+docs/memoria/ejemplo-diego/imagenes/originales/4-3 - Implementación/RF-3/RF-3 - Figura 1/Antiguo.pxd
+docs/memoria/ejemplo-diego/imagenes/originales/4-3 - Implementación/RF-3/RF-3 - Figura 1/Nuevo.png
+docs/memoria/ejemplo-diego/imagenes/originales/4-3 - Implementación/RF-3/RF-3 - Figura 1/Nuevo.pxd
+docs/memoria/ejemplo-diego/imagenes/originales/4-3 - Implementación/RF-3/RF-3 - Figura 1/Original-Antiguo.png
+docs/memoria/ejemplo-diego/imagenes/originales/4-3 - Implementación/RF-3/RF-3 - Figura 1/Original-Nuevo.png
+docs/memoria/ejemplo-diego/imagenes/originales/4-3 - Implementación/RF-3/RF-3 - Figura 1/RF-3 - Figura 1.png
+docs/memoria/ejemplo-diego/imagenes/originales/4-3 - Implementación/RF-3/RF-3 - Figura 1/RF-3 - Figura 1.pxd
+docs/memoria/ejemplo-diego/imagenes/originales/4-3 - Implementación/RF-3/RF-3 - Figura 2/Original-Abajo.png
+docs/memoria/ejemplo-diego/imagenes/originales/4-3 - Implementación/RF-3/RF-3 - Figura 2/Original-Arriba.png
+docs/memoria/ejemplo-diego/imagenes/originales/4-3 - Implementación/RF-3/RF-3 - Figura 2/RF-3 - Figura 2.png
+docs/memoria/ejemplo-diego/imagenes/originales/4-3 - Implementación/RF-3/RF-3 - Figura 2/RF-3 - Figura 2.pxd
+docs/memoria/ejemplo-diego/imagenes/originales/4-3 - Implementación/RF-4/Original.png
+docs/memoria/ejemplo-diego/imagenes/originales/4-3 - Implementación/RF-4/RF-4.png
+docs/memoria/ejemplo-diego/imagenes/originales/4-3 - Implementación/RF-4/RF-4.pxd
+docs/memoria/ejemplo-diego/imagenes/originales/4-3 - Implementación/RF-6/Original.png
+docs/memoria/ejemplo-diego/imagenes/originales/4-3 - Implementación/RF-6/RF-6.png
+docs/memoria/ejemplo-diego/imagenes/originales/4-3 - Implementación/RF-6/RF-6.pxd
+docs/memoria/ejemplo-diego/imagenes/originales/4-3 - Implementación/RF-7/Original.png
+docs/memoria/ejemplo-diego/imagenes/originales/4-3 - Implementación/RF-7/RF-7.png
+docs/memoria/ejemplo-diego/imagenes/originales/4-3 - Implementación/RF-7/RF-7.pxd
+docs/memoria/ejemplo-diego/imagenes/originales/4-3 - Implementación/RF-8/Original-Abajo.png
+docs/memoria/ejemplo-diego/imagenes/originales/4-3 - Implementación/RF-8/Original-Arriba.png
+docs/memoria/ejemplo-diego/imagenes/originales/4-3 - Implementación/RF-8/RF-8.png
+docs/memoria/ejemplo-diego/imagenes/originales/4-3 - Implementación/RF-8/RF-8.pxd
+docs/memoria/ejemplo-diego/imagenes/originales/4-3 - Implementación/RF-9/Original-Abajo.png
+docs/memoria/ejemplo-diego/imagenes/originales/4-3 - Implementación/RF-9/Original-Arriba.png
+docs/memoria/ejemplo-diego/imagenes/originales/4-3 - Implementación/RF-9/RF-9.png
+docs/memoria/ejemplo-diego/imagenes/originales/4-3 - Implementación/RF-9/RF-9.pxd
+docs/memoria/ejemplo-diego/imagenes/originales/4-3 - Implementación/RN-4/RN-4.png
+docs/memoria/ejemplo-diego/imagenes/originales/4-4 - Verificación/4-4-1-1 - Automáticas servidor/Figura 1 - Tests del servidor en IntelliJ/Tests del servidor en IntelliJ.png
+docs/memoria/ejemplo-diego/imagenes/originales/4-4 - Verificación/4-4-1-1 - Automáticas servidor/Figura 2 - Cobertura servidor/Cobertura servidor.png
+docs/memoria/ejemplo-diego/imagenes/originales/4-4 - Verificación/4-4-1-1 - Automáticas servidor/Figura 2 - Cobertura servidor/Cobertura servidor.pxd
+docs/memoria/ejemplo-diego/imagenes/originales/4-4 - Verificación/4-4-1-1 - Automáticas servidor/Figura 2 - Cobertura servidor/Informe cobertura servidor original.zip
+docs/memoria/ejemplo-diego/imagenes/originales/4-4 - Verificación/4-4-1-1 - Automáticas servidor/Figura 2 - Cobertura servidor/Original.png
+docs/memoria/ejemplo-diego/imagenes/originales/4-4 - Verificación/4-4-1-2 - Automáticas extensión/Figura 1 - Tests de la extensión en VSCode/Tests de la extensión en VSCode.png
+docs/memoria/ejemplo-diego/imagenes/originales/4-4 - Verificación/4-4-1-2 - Automáticas extensión/Figura 2 - Cobertura extensión/Cobertura extensión.png
+docs/memoria/ejemplo-diego/imagenes/originales/4-4 - Verificación/4-4-1-2 - Automáticas extensión/Figura 2 - Cobertura extensión/Cobertura extensión.pxd
+docs/memoria/ejemplo-diego/imagenes/originales/4-4 - Verificación/4-4-1-2 - Automáticas extensión/Figura 2 - Cobertura extensión/Informe cobertura extensión original.zip
+docs/memoria/ejemplo-diego/imagenes/originales/4-4 - Verificación/4-4-1-2 - Automáticas extensión/Figura 2 - Cobertura extensión/Original.png
+docs/memoria/ejemplo-diego/imagenes/originales/4-5 - Distribución y despliegue/4-5-1 - GitHub/GitHub.png
+docs/memoria/ejemplo-diego/imagenes/originales/4-5 - Distribución y despliegue/4-5-1 - GitHub/GitHub.pxd
+docs/memoria/ejemplo-diego/imagenes/originales/4-5 - Distribución y despliegue/4-5-1 - GitHub/Original.png
+docs/memoria/ejemplo-diego/imagenes/originales/4-5 - Distribución y despliegue/4-5-3 - Docker Hub/Docker Hub.png
+docs/memoria/ejemplo-diego/imagenes/originales/4-5 - Distribución y despliegue/4-5-3 - Docker Hub/Docker Hub.pxd
+docs/memoria/ejemplo-diego/imagenes/originales/4-5 - Distribución y despliegue/4-5-3 - Docker Hub/Original.png
+docs/memoria/ejemplo-diego/imagenes/originales/4-5 - Distribución y despliegue/4-5-4 - VSCode Marketplace/VSCode Marketplace.png
+docs/memoria/ejemplo-diego/imagenes/utilizadas/0-inicio/cc-40-by-sa.png
+docs/memoria/ejemplo-diego/imagenes/utilizadas/0-inicio/logoURJC.png
+docs/memoria/ejemplo-diego/imagenes/utilizadas/1-introduccion/historia-tfg1-comparacionFicheros.png
+docs/memoria/ejemplo-diego/imagenes/utilizadas/1-introduccion/historia-tfg1-dashboard.png
+docs/memoria/ejemplo-diego/imagenes/utilizadas/1-introduccion/historia-tfg2-dashboard.png
+docs/memoria/ejemplo-diego/imagenes/utilizadas/1-introduccion/historia-tfg2-paginaAyuda.png
+docs/memoria/ejemplo-diego/imagenes/utilizadas/3-2-herramientas/capturaTrello.png
+docs/memoria/ejemplo-diego/imagenes/utilizadas/4-2-arquitectura/diagramas/diag1-dominioAltoNivel.png
+docs/memoria/ejemplo-diego/imagenes/utilizadas/4-2-arquitectura/diagramas/diag2-modeloDominioServidor.png
+docs/memoria/ejemplo-diego/imagenes/utilizadas/4-2-arquitectura/diagramas/diag3-mvcServidorEjemplo.png
+docs/memoria/ejemplo-diego/imagenes/utilizadas/4-2-arquitectura/logotipos/angular.png
+docs/memoria/ejemplo-diego/imagenes/utilizadas/4-2-arquitectura/logotipos/mySQL.png
+docs/memoria/ejemplo-diego/imagenes/utilizadas/4-2-arquitectura/logotipos/spring.png
+docs/memoria/ejemplo-diego/imagenes/utilizadas/4-2-arquitectura/logotipos/vscode.png
+docs/memoria/ejemplo-diego/imagenes/utilizadas/4-3-implementacion/rf1-1.png
+docs/memoria/ejemplo-diego/imagenes/utilizadas/4-3-implementacion/rf2-1.png
+docs/memoria/ejemplo-diego/imagenes/utilizadas/4-3-implementacion/rf3-1.png
+docs/memoria/ejemplo-diego/imagenes/utilizadas/4-3-implementacion/rf3-2.png
+docs/memoria/ejemplo-diego/imagenes/utilizadas/4-3-implementacion/rf4-1.png
+docs/memoria/ejemplo-diego/imagenes/utilizadas/4-3-implementacion/rf6-1.png
+docs/memoria/ejemplo-diego/imagenes/utilizadas/4-3-implementacion/rf7-1.png
+docs/memoria/ejemplo-diego/imagenes/utilizadas/4-3-implementacion/rf8-1.png
+docs/memoria/ejemplo-diego/imagenes/utilizadas/4-3-implementacion/rf9-1.png
+docs/memoria/ejemplo-diego/imagenes/utilizadas/4-3-implementacion/rf10-1.png
+docs/memoria/ejemplo-diego/imagenes/utilizadas/4-3-implementacion/rf11-1.png
+docs/memoria/ejemplo-diego/imagenes/utilizadas/4-3-implementacion/rf12-1.png
+docs/memoria/ejemplo-diego/imagenes/utilizadas/4-3-implementacion/rf12-2.png
+docs/memoria/ejemplo-diego/imagenes/utilizadas/4-3-implementacion/rn4-1.png
+docs/memoria/ejemplo-diego/imagenes/utilizadas/4-4-verificacion/coverageExtensionFinal.png
+docs/memoria/ejemplo-diego/imagenes/utilizadas/4-4-verificacion/coverageServidorFinal.png
+docs/memoria/ejemplo-diego/imagenes/utilizadas/4-4-verificacion/testsCliente.png
+docs/memoria/ejemplo-diego/imagenes/utilizadas/4-4-verificacion/testsServidor.png
+docs/memoria/ejemplo-diego/imagenes/utilizadas/4-5-distribDespliegue/capturaDockerHub.png
+docs/memoria/ejemplo-diego/imagenes/utilizadas/4-5-distribDespliegue/capturaVSCodeMarketplace.png
+docs/memoria/ejemplo-diego/imagenes/utilizadas/4-5-distribDespliegue/repoGitHub.png
+docs/memoria/ejemplo-diego/secciones/bibliografia.tex
+docs/memoria/ejemplo-diego/secciones/0-inicio/0-1-licencia.tex
+docs/memoria/ejemplo-diego/secciones/0-inicio/0-2-agradecimientos.tex
+docs/memoria/ejemplo-diego/secciones/0-inicio/0-3-resumenAbstract.tex
+docs/memoria/ejemplo-diego/secciones/1-introduccion/1-1-introduccion.tex
+docs/memoria/ejemplo-diego/secciones/2-objetivos/2-1-objetivos.tex
+docs/memoria/ejemplo-diego/secciones/3-tecnolHerramMetodo/3-1-tecnologias.tex
+docs/memoria/ejemplo-diego/secciones/3-tecnolHerramMetodo/3-2-herramientas.tex
+docs/memoria/ejemplo-diego/secciones/3-tecnolHerramMetodo/3-3-metodologia.tex
+docs/memoria/ejemplo-diego/secciones/3-tecnolHerramMetodo/3-tecnolHerramMetodo.tex
+docs/memoria/ejemplo-diego/secciones/4-descripcionInformatica/4-1-requisitos.tex
+docs/memoria/ejemplo-diego/secciones/4-descripcionInformatica/4-2-diseñoArquitectura.tex
+docs/memoria/ejemplo-diego/secciones/4-descripcionInformatica/4-3-implementacion.tex
+docs/memoria/ejemplo-diego/secciones/4-descripcionInformatica/4-4-pruebas.tex
+docs/memoria/ejemplo-diego/secciones/4-descripcionInformatica/4-5-distribDespliegue.tex
+docs/memoria/ejemplo-diego/secciones/4-descripcionInformatica/4-descripcionInformatica.tex
+docs/memoria/ejemplo-diego/secciones/4-descripcionInformatica/4-2-diseñoArquitectura/4-2-1-diagramaEstadoInicial.tex
+docs/memoria/ejemplo-diego/secciones/4-descripcionInformatica/4-2-diseñoArquitectura/4-2-2-diagramaEstadoFinal.tex
+docs/memoria/ejemplo-diego/secciones/4-descripcionInformatica/4-3-implementacion/4-3-3-reqsErrores.tex
+docs/memoria/ejemplo-diego/secciones/4-descripcionInformatica/4-3-implementacion/reqsFuncionales/4-3-1-1-rf1.tex
+docs/memoria/ejemplo-diego/secciones/4-descripcionInformatica/4-3-implementacion/reqsFuncionales/4-3-1-2-rf2.tex
+docs/memoria/ejemplo-diego/secciones/4-descripcionInformatica/4-3-implementacion/reqsFuncionales/4-3-1-3-rf3.tex
+docs/memoria/ejemplo-diego/secciones/4-descripcionInformatica/4-3-implementacion/reqsFuncionales/4-3-1-4-rf4.tex
+docs/memoria/ejemplo-diego/secciones/4-descripcionInformatica/4-3-implementacion/reqsFuncionales/4-3-1-5-rf5.tex
+docs/memoria/ejemplo-diego/secciones/4-descripcionInformatica/4-3-implementacion/reqsFuncionales/4-3-1-6-rf6.tex
+docs/memoria/ejemplo-diego/secciones/4-descripcionInformatica/4-3-implementacion/reqsFuncionales/4-3-1-7-rf7.tex
+docs/memoria/ejemplo-diego/secciones/4-descripcionInformatica/4-3-implementacion/reqsFuncionales/4-3-1-8-rf8.tex
+docs/memoria/ejemplo-diego/secciones/4-descripcionInformatica/4-3-implementacion/reqsFuncionales/4-3-1-9-rf9.tex
+docs/memoria/ejemplo-diego/secciones/4-descripcionInformatica/4-3-implementacion/reqsFuncionales/4-3-1-10-rf10.tex
+docs/memoria/ejemplo-diego/secciones/4-descripcionInformatica/4-3-implementacion/reqsFuncionales/4-3-1-11-rf11.tex
+docs/memoria/ejemplo-diego/secciones/4-descripcionInformatica/4-3-implementacion/reqsFuncionales/4-3-1-12-rf12.tex
+docs/memoria/ejemplo-diego/secciones/4-descripcionInformatica/4-3-implementacion/reqsNoFuncionales/4-3-2-1-rn1.tex
+docs/memoria/ejemplo-diego/secciones/4-descripcionInformatica/4-3-implementacion/reqsNoFuncionales/4-3-2-2-rn2.tex
+docs/memoria/ejemplo-diego/secciones/4-descripcionInformatica/4-3-implementacion/reqsNoFuncionales/4-3-2-3-rn3.tex
+docs/memoria/ejemplo-diego/secciones/4-descripcionInformatica/4-3-implementacion/reqsNoFuncionales/4-3-2-4-rn4.tex
+docs/memoria/ejemplo-diego/secciones/5-conclusiones/5-1-conclusiones.tex
+docs/memoria/ejemplo-diego/secciones/5-conclusiones/recursos/5-1-1-tablaUsoIDEsEstudiantes.tex
