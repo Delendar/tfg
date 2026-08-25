@@ -349,6 +349,53 @@ Alternativas descartadas:
 
 Se hará uso de la librería `Microsoft.AspNetCore.Authentication.JwtBearer` para la gestión y autenticación por medio de JWT y la librería `System.IdentityModel.Tokens.Jwt` para el refresco de tokens.
 
+#### Transporte del token de refresco
+
+**Decisión: el token de refresco viaja en una cookie `HttpOnly`; el token de acceso viaja en el
+cuerpo de la respuesta y reside solo en memoria del cliente.**
+
+El token de acceso tiene que ser legible por JavaScript porque el cliente lo escribe en la cabecera
+`Authorization: Bearer`. El de refresco no: solo lo consume el *endpoint* de renovación, así que
+puede entregarse en una cookie que el navegador adjunte por sí mismo y que ningún script pueda
+leer. Como es el secreto de vida larga —hasta treinta días de vigencia de familia frente a los
+quince minutos del de acceso—, es el que merece esa protección.
+
+La cookie se emite con los atributos `HttpOnly`, `Secure`, `SameSite=Strict` y
+`Path=/api/auth/refresh`, de modo que no se envía en ninguna petición que no sea la de renovación,
+y con un `Max-Age` igual a la vigencia del token que transporta.
+
+Lo que esto protege y lo que no: `HttpOnly` impide la **exfiltración** del secreto, no su uso. Un
+script inyectado en la página sigue pudiendo invocar el *endpoint* de renovación desde el mismo
+origen y obtener un token de acceso, porque el navegador adjunta la cookie igual. Lo que ya no
+puede es llevarse el secreto fuera del navegador para usarlo más tarde o desde otra máquina, que es
+la diferencia entre una sesión comprometida mientras la página está abierta y una credencial de
+treinta días en manos de un tercero.
+
+CSRF: el `SameSite=Strict` basta. La renovación la dispara siempre una petición del propio SPA ya
+cargado, que es del mismo sitio; una petición forjada desde otro origen no llevaría la cookie, y
+aunque la llevase no podría leer la respuesta —el token de acceso va en el cuerpo—, con lo que el
+único efecto sería una rotación silenciosa.
+
+Consecuencias que hay que respetar al implementar:
+
+- En despliegue, `dist/` se sirve desde el `wwwroot` del backend, así que el SPA y la API comparten
+  origen y la cookie funciona sin más. En desarrollo no: hoy `VITE_API_URL` apunta a
+  `http://localhost:5058/api` mientras Vite sirve en otro puerto, lo que es origen cruzado y
+  obligaría a `SameSite=None` y a CORS con credenciales. Se resuelve con un *proxy* de Vite hacia
+  el backend y una `VITE_API_URL` relativa (`/api`), de forma que los atributos de la cookie sean
+  idénticos en desarrollo y en producción.
+- `useAuthStore` **no** persiste ningún token. Con `persist` solo sobrevive el perfil del usuario;
+  la sesión se recupera al arrancar llamando a la renovación, que triunfa si la cookie sigue viva.
+- Un cliente nativo o móvil no puede usar este transporte. No hay ninguno previsto; si lo hubiera,
+  necesitaría la variante del cuerpo, y el modelo de datos la admite sin cambios.
+
+Alternativa descartada:
+
+- **Token de refresco en el cuerpo de la respuesta**, almacenado por el cliente. Es más simple, no
+  tiene superficie de CSRF, funciona entre orígenes distintos sin configuración y serviría a un
+  cliente móvil. Se descarta porque obliga a guardar el secreto de vida larga en algún sitio que
+  JavaScript pueda leer, y entonces cualquier script inyectado se lo lleva.
+
 ### Persistencia
 
 Migraciones gestionadas con EF Core mediante enfoque *code-first*, residentes en

@@ -257,7 +257,7 @@ Backend/
 ├── tests/
 │   ├── Tfg.Domain.Tests/           # Invariantes del plano, reglas de negocio
 │   ├── Tfg.Application.Tests/      # Casos de uso con dobles de prueba de los puertos
-│   └── Tfg.Api.IntegrationTests/   # WebApplicationFactory sobre PostgreSQL
+│   └── Tfg.Api.IntegrationTests/   # WebApplicationFactory sobre PostgreSQL, y lo de Infrastructure
 │
 └── scripts/
     ├── verificacion-esquema.sql    # Comprueba el esquema del catálogo y los precios con datos de prueba
@@ -280,6 +280,11 @@ Backend/
    complejidad real.
 5. **Los controladores no contienen lógica**: validan el modelo de entrada, invocan el manejador
    correspondiente y traducen el resultado a una respuesta HTTP.
+6. **No hay proyecto de tests de `Tfg.Infrastructure`.** Los tres de arriba son todos los que hay.
+   Lo que necesite probar código de `Infrastructure` —el parseo de la cadena PHC de
+   `Argon2PasswordHasher` que exige EC-60.1, el hash de tokens de RN-SEG-02— va en
+   `Tfg.Api.IntegrationTests`, que lo alcanza a través de la referencia de `Tfg.Api`. El esquema de
+   datos no se prueba ahí: se verifica con los *scripts* de `scripts/`.
 
 ### Correspondencia con la especificación
 

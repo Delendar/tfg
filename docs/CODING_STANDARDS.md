@@ -460,6 +460,11 @@ Esta decena está redactada bajo la restricción de plazo del proyecto.
 2. Invariantes del plano ([diseño-tfg.md](/docs/dise%C3%B1o-tfg.md#planos-validacion)).
 3. Parseo y serialización de formatos externos: la cadena PHC y el JSON del plano.
 
+Los tres viven en los proyectos de `Backend/tests/`. No hay proyecto de tests de
+`Tfg.Infrastructure` y no se va a crear: lo que pruebe código suyo —el parseo de la cadena PHC de
+`Argon2PasswordHasher`— va en `Tfg.Api.IntegrationTests`, que lo alcanza a través de la referencia
+de `Tfg.Api` (regla 6 de [file_structure.md](/docs/file_structure.md)).
+
 **Por qué:** son los puntos donde un fallo es silencioso y caro de detectar. Un hash mal serializado
 o un plano que valida cuando no debería no se manifiestan hasta mucho después.
 
