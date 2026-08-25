@@ -221,6 +221,215 @@ la revocación depende del motivo, y los tres motivos tienen alcances distintos.
 - CU-03 Cierre de sesión.
 - CU-04 Cambio de contraseña.
 
+## RN-30 Planos de distribución
+
+Reglas sobre quién puede hacer qué con un plano y en qué estado está. El plano es el único objeto
+del sistema que un usuario crea y otros consumen, así que las reglas de esta decena giran alrededor
+de una tensión: el autor conserva el control de lo que escribió, y quien lo importa necesita poder
+usarlo y adaptarlo sin destruir el original.
+
+### 30.1 Propiedad y edición de un plano
+
+**ID**: RN-30.1
+**Nombre**: Propiedad y edición de un plano.
+**Categoría**: Planos de distribución.
+**Descripción**: Un plano solo lo puede modificar, vincular o publicar el usuario que figura como su propietario. Un plano sin propietario no lo puede modificar nadie.
+
+**Condiciones de validación**:
+
+1. El usuario que solicita la operación está autenticado.
+2. El `owner_id` del plano coincide con el identificador del usuario solicitante.
+
+**Acciones del sistema (salidas)**:
+
+- Si se cumplen 1 y 2, el sistema aplica la operación solicitada y actualiza `update_date`.
+- Si no se cumple 2, el sistema rechaza la operación. Sobre un plano ajeno la interfaz no ofrece editar, sino la copia de [RN-30.4](#304-fork-de-un-plano-ajeno).
+- Un plano con `owner_id` NULL —anonimizado por [RN-70.2](#702-borrado-de-cuenta)— no supera nunca la condición 2, porque en SQL nada es igual a `NULL`. Sigue siendo visible y utilizable por quien lo tenga importado, pero es inmodificable para siempre. Quien quiera cambiarlo hace un *fork*.
+- La regla cubre las tres operaciones de escritura sobre el plano: editar su contenido y sus metadatos, vincularlo a un POI y publicarlo.
+
+**Trazabilidad**:
+
+- [CU-08](/docs/especificacion-funcional.md#cu-08-edición-de-un-plano-propio) Edición de un plano propio.
+- [CU-10](/docs/especificacion-funcional.md#cu-10-vinculación-de-un-plano-a-un-poi) Vinculación de un plano a un POI.
+- [CU-11](/docs/especificacion-funcional.md#cu-11-publicación-de-un-plano) Publicación de un plano.
+
+### 30.2 Ciclo de vida de un plano
+
+**ID**: RN-30.2
+**Nombre**: Ciclo de vida de un plano.
+**Categoría**: Planos de distribución.
+**Descripción**: El estado de un plano lo describen dos booleanos independientes: `is_active` distingue el borrador purgable del plano guardado, e `is_published` distingue el plano privado del visible para terceros.
+
+**Condiciones de validación**:
+
+1. Un plano recién creado por el patrón «ID First» tiene `is_active` = FALSE e `is_published` = FALSE.
+2. Un plano que el usuario ha guardado explícitamente tiene `is_active` = TRUE.
+3. Un plano visible para terceros tiene `is_active` = TRUE e `is_published` = TRUE.
+
+**Acciones del sistema (salidas)**:
+
+- El sistema no permite publicar un plano con `is_active` = FALSE: publicar es una acción del usuario sobre un plano que ya ha decidido conservar. De las cuatro combinaciones posibles de los dos booleanos, esa es la única que no significa nada.
+- Un plano con `is_active` = TRUE e `is_published` = FALSE es un plano privado: solo lo ve quien lo tenga en [Tu Biblioteca], que mientras no se publique es únicamente su propietario. Puede estar vinculado a POIs sin ser visible en ellos.
+- Los dos ejes son independientes a propósito. Vincular y publicar tienen que poder separarse, para que el autor prepare la vinculación antes de exponer el plano. Esta regla sustituye al antiguo par `is_active`/`is_draft`, en el que «sin terminar» y «no publicado» eran lo mismo.
+
+**Trazabilidad**:
+
+- [CU-07](/docs/especificacion-funcional.md#cu-07-creación-de-un-plano) Creación de un plano.
+- [CU-11](/docs/especificacion-funcional.md#cu-11-publicación-de-un-plano) Publicación de un plano.
+- [CU-16](/docs/especificacion-funcional.md#cu-16-listado-de-planos-de-un-poi) Listado de planos de un POI.
+
+### 30.3 Purga de borradores
+
+**ID**: RN-30.3
+**Nombre**: Purga de borradores.
+**Categoría**: Planos de distribución.
+**Descripción**: Los planos que se crearon al entrar en el editor y nunca llegaron a guardarse se eliminan físicamente pasado un día.
+
+**Condiciones de validación**:
+
+1. El plano tiene `is_active` = FALSE.
+2. Su `creation_date` más un día es anterior al instante actual.
+
+**Acciones del sistema (salidas)**:
+
+- Si se cumplen 1 y 2, el sistema elimina físicamente la fila de `layouts`. El `ON DELETE CASCADE` de `user_layouts` arrastra la referencia de [Tu Biblioteca] del propietario, y el de `poi_layouts` cualquier vinculación que hubiera llegado a crearse.
+- La purga se ejecuta a diario desde el mismo proceso en segundo plano que el escaneo de precios y que [RN-70.4](#704-purga-de-sesiones-caducadas). No introduce infraestructura nueva.
+- Aquí no se anonimiza: [RN-70.1](#701-anonimización-como-mínimo-exigible) no aplica porque un borrador que nunca se guardó no contiene información que el sistema necesite conservar.
+- Es el precio del patrón «ID First»: cada entrada en el editor deja una fila, y la mayoría no llegan a guardarse.
+
+**Trazabilidad**:
+
+- No la invoca ningún caso de uso: es un proceso periódico del sistema. La origina [CU-07](/docs/especificacion-funcional.md#cu-07-creación-de-un-plano), que es quien crea las filas que esta regla limpia.
+
+### 30.4 Fork de un plano ajeno
+
+**ID**: RN-30.4
+**Nombre**: Fork de un plano ajeno.
+**Categoría**: Planos de distribución.
+**Descripción**: Cuando un usuario edita un plano del que no es propietario, el sistema no modifica el original: crea una copia con el editor como propietario y deja registrada su procedencia.
+
+**Condiciones de validación**:
+
+1. El usuario tiene el plano en [Tu Biblioteca].
+2. El usuario no es el propietario del plano, según [RN-30.1](#301-propiedad-y-edición-de-un-plano).
+3. El usuario solicita editarlo.
+
+**Acciones del sistema (salidas)**:
+
+- Si se cumplen 1, 2 y 3, el sistema inserta una fila nueva en `layouts` con el JSON, el nombre, la descripción y las dimensiones copiados del original, `owner_id` igual al usuario que edita, `forked_from_layout_id` igual al plano original, `is_active` = TRUE e `is_published` = FALSE.
+- La fila de `user_layouts` del usuario pasa a apuntar a la copia: quien hace *fork* deja de tener el original en su biblioteca y pasa a tener el suyo.
+- La copia **no** hereda las vinculaciones ni los upvotes del original. Los votos valoran la precisión de un plano concreto en un local concreto, y la copia todavía no ha sido valorada por nadie.
+- El original conserva intactos su propietario, sus vinculaciones y sus votos.
+- Si el plano original se elimina más adelante, `forked_from_layout_id` queda a NULL por el `ON DELETE SET NULL` de la autorreferencia. La copia es un plano independiente y no se ve afectada.
+
+**Trazabilidad**:
+
+- [CU-09](/docs/especificacion-funcional.md#cu-09-fork-de-un-plano-de-terceros) Fork de un plano de terceros.
+
+### 30.5 Requisito de publicación
+
+**ID**: RN-30.5
+**Nombre**: Requisito de publicación.
+**Categoría**: Planos de distribución.
+**Descripción**: Un plano solo se puede publicar si está vinculado al menos a un punto de venta.
+
+**Condiciones de validación**:
+
+1. El usuario es el propietario del plano, según [RN-30.1](#301-propiedad-y-edición-de-un-plano).
+2. El plano tiene `is_active` = TRUE.
+3. Existe al menos una fila de `poi_layouts` con el `layout_id` del plano.
+
+**Acciones del sistema (salidas)**:
+
+- Si se cumplen 1, 2 y 3, el sistema actualiza `is_published` a TRUE y el plano pasa a aparecer en el listado de todos los POIs a los que está vinculado.
+- Si no se cumple 3, el sistema rechaza la publicación e invita al usuario a vincular el plano, según [RN-40.1](#401-vinculación-de-un-plano-a-un-poi). Un plano publicado sin POI sería invisible: el único listado que muestra planos de terceros es el de un POI.
+- Esta condición **no se puede expresar como CHECK** en la base de datos, porque cruza `layouts` con `poi_layouts`. Se valida en `Tfg.Application` antes del `UPDATE`.
+- Al desvincular el último POI de un plano publicado, el sistema pone `is_published` a FALSE en la misma transacción, para no dejar el plano en ese mismo estado invisible.
+
+**Trazabilidad**:
+
+- [CU-11](/docs/especificacion-funcional.md#cu-11-publicación-de-un-plano) Publicación de un plano.
+- [CU-10](/docs/especificacion-funcional.md#cu-10-vinculación-de-un-plano-a-un-poi) Vinculación de un plano a un POI, que la aplica al desvincular.
+
+## RN-40 Vinculación y valoración
+
+Reglas sobre la relación entre un plano y el local real que esquematiza, y sobre cómo los usuarios
+valoran esa relación. Lo que se valora es siempre el par plano-POI y nunca el plano suelto: un mismo
+plano puede ser preciso para un supermercado de una cadena y no serlo para otro.
+
+### 40.1 Vinculación de un plano a un POI
+
+**ID**: RN-40.1
+**Nombre**: Vinculación de un plano a un POI.
+**Categoría**: Vinculación y valoración.
+**Descripción**: Solo el propietario de un plano lo vincula y lo desvincula de un punto de venta. Cualquier usuario autenticado puede dar de alta un punto de venta.
+
+**Condiciones de validación**:
+
+1. El usuario es el propietario del plano, según [RN-30.1](#301-propiedad-y-edición-de-un-plano).
+2. El POI existe en `pois`, o el usuario aporta los datos para crearlo.
+3. No existe ya una fila de `poi_layouts` para ese par plano-POI.
+
+**Acciones del sistema (salidas)**:
+
+- Si se cumplen 1, 2 y 3, el sistema inserta la fila de `poi_layouts` con `num_upvotes` = 0 y `linked_at` al instante actual.
+- Si no se cumple 3, el sistema devuelve un conflicto y no un error de servidor: el `UNIQUE (layout_id, poi_id)` es quien lo detecta, y ese caso está previsto.
+- La vinculación **no** hace visible el plano. Un plano privado puede estar vinculado; lo que lo expone es [RN-30.5](#305-requisito-de-publicación).
+- La restricción de la condición 1 es deliberada: a qué locales corresponde un plano es una afirmación de su autor sobre lo que dibujó, no un dato colaborativo.
+- Un POI, en cambio, es un hecho del mundo y no propiedad de nadie: lo puede crear cualquier usuario autenticado. Si el local está en Google Maps, el `place_id` es único y el `UNIQUE` de la columna impide que el mismo local entre dos veces. Dos POIs personalizados con la misma dirección escrita de distinta forma no se detectan: es el precio asumido de no normalizar direcciones.
+- Al desvincular, el sistema elimina la fila de `poi_layouts` y, por el `ON DELETE CASCADE`, los upvotes de ese par. Si era la última vinculación de un plano publicado, aplica además [RN-30.5](#305-requisito-de-publicación).
+
+**Trazabilidad**:
+
+- [CU-10](/docs/especificacion-funcional.md#cu-10-vinculación-de-un-plano-a-un-poi) Vinculación de un plano a un POI.
+
+### 40.2 Upvote único por usuario y par
+
+**ID**: RN-40.2
+**Nombre**: Upvote único por usuario y par.
+**Categoría**: Vinculación y valoración.
+**Descripción**: Un usuario autenticado emite como máximo un voto por cada par plano-POI, y puede retirarlo.
+
+**Condiciones de validación**:
+
+1. El usuario está autenticado.
+2. Existe la fila de `poi_layouts` que se quiere votar.
+3. No existe ya una fila de `upvotes` para ese usuario y ese `poi_layout_id`.
+
+**Acciones del sistema (salidas)**:
+
+- Si se cumplen 1, 2 y 3, el sistema inserta la fila de `upvotes` e incrementa en uno el `num_upvotes` de la vinculación, en la misma transacción.
+- Si no se cumple 3, el voto ya existe y la acción del usuario es retirarlo: el sistema elimina la fila de `upvotes` y decrementa `num_upvotes` en uno, también en la misma transacción.
+- La clave primaria compuesta `(user_id, poi_layout_id)` es lo que garantiza la unicidad; no se delega en una comprobación previa, que sería susceptible de carrera.
+- Antes de decrementar, el sistema comprueba que el `DELETE` afectó a una fila. Retirar un voto que no existe no debe restar de más.
+- `num_upvotes` es un contador desnormalizado y lo mantiene `Tfg.Application`, nunca un *trigger*. El único camino que la aplicación no vería fila a fila es el borrado en cascada de una cuenta, y por eso [RN-70.2](#702-borrado-de-cuenta) obliga a borrar los upvotes explícitamente antes que el usuario. El CHECK `num_upvotes >= 0` convierte en error inmediato cualquier deriva que se escape.
+
+**Trazabilidad**:
+
+- [CU-17](/docs/especificacion-funcional.md#cu-17-upvote-y-retirada-de-upvote) Upvote y retirada de upvote.
+- [CU-05](/docs/especificacion-funcional.md#cu-05-borrado-de-cuenta) Borrado de cuenta, que decrementa los contadores a través de [RN-70.2](#702-borrado-de-cuenta).
+
+### 40.3 Un usuario no vota su propio plano
+
+**ID**: RN-40.3
+**Nombre**: Un usuario no vota su propio plano.
+**Categoría**: Vinculación y valoración.
+**Descripción**: El propietario de un plano no puede votar ninguna de sus vinculaciones.
+
+**Condiciones de validación**:
+
+1. El usuario que vota es el `owner_id` del plano al que pertenece la vinculación.
+
+**Acciones del sistema (salidas)**:
+
+- Si se cumple 1, el sistema rechaza el voto. La interfaz no ofrece el botón sobre los planos propios.
+- La condición **no se puede expresar como CHECK** en la base de datos: para conocer al propietario hay que atravesar `poi_layouts` hasta `layouts`, y un CHECK solo ve su propia fila. Se valida en `Tfg.Application`, igual que [RN-30.5](#305-requisito-de-publicación).
+- La regla no aplica a un plano anonimizado ni a uno importado tras un *fork*: en el primero no hay propietario que pueda votarse a sí mismo, y en el segundo el original y la copia son planos distintos con vinculaciones distintas.
+
+**Trazabilidad**:
+
+- [CU-17](/docs/especificacion-funcional.md#cu-17-upvote-y-retirada-de-upvote) Upvote y retirada de upvote.
+
 ## RN-70 Retención y borrado de datos
 
 Reglas sobre qué se elimina, qué se conserva y en qué condiciones, cuando desaparece un usuario o
@@ -262,14 +471,23 @@ creó, y el usuario tiene derecho a que sus datos personales desaparezcan.
 1. Se eliminan físicamente, por ser datos personales sin uso estadístico: la entrada de `users`,
    sus sesiones y los tokens de refresco de estas (`sessions` y `refresh_tokens`), sus
    suscripciones a puntos de venta, las referencias de los planos que tuviera guardados en [Tu
-   Biblioteca] y sus upvotes.
+   Biblioteca] (`user_layouts`) y sus upvotes (`upvotes`).
 2. Se anonimizan poniendo a NULL la referencia al autor: las listas de la compra de las que era autor y los planos de los que era propietario.
 3. A las listas de la compra del usuario se les aplica antes el umbral de [RN-70.3](#703-desactivación-de-una-lista-de-la-compra): las que no aportan nada al recomendador se eliminan en lugar de anonimizarse.
+4. Los upvotes se eliminan **antes** que la entrada de `users`, y en la misma transacción se
+   decrementa el `num_upvotes` de cada vinculación afectada. El `ON DELETE CASCADE` de
+   `upvotes.user_id` queda como red de seguridad que no debe llegar a dispararse: si lo hiciera,
+   los contadores quedarían por encima del número real de votos, porque un borrado en cascada no
+   pasa por la aplicación.
+5. El número de usuarios que tienen cada plano en su biblioteca se cuenta **antes** de eliminar las
+   filas de `user_layouts` del usuario que se va. Después ya no se distingue «nadie más lo tenía»
+   de «solo lo tenía él».
 
 **Acciones del sistema (salidas)**:
 
 - El upvote se elimina y no se anonimiza porque es una opinión atribuida a una persona: sin autor no se puede garantizar que un par plano-POI no acumule votos de la misma cuenta. La valoración de los pares afectados baja en consecuencia, y es el comportamiento correcto.
-- El plano se anonimiza y no se elimina porque otros usuarios pueden tenerlo importado en su biblioteca. Un plano con `owner_id` NULL no lo puede modificar nadie.
+- El plano se anonimiza y no se elimina porque otros usuarios pueden tenerlo importado en su biblioteca. Anonimizar un plano es poner a NULL su `owner_id` y vaciar su `description`, que es texto libre y puede contener datos personales. Un plano con `owner_id` NULL no lo puede modificar, vincular ni publicar nadie ([RN-30.1](#301-propiedad-y-edición-de-un-plano)).
+- Dos clases de plano se eliminan físicamente en vez de anonimizarse, por aplicación de [RN-70.1](#701-anonimización-como-mínimo-exigible): los borradores (`is_active` = FALSE), que nunca llegaron a guardarse, y los planos no publicados que ningún otro usuario tiene en su biblioteca. Un plano así, con `owner_id` a NULL, no aparecería en ninguna consulta del sistema —no está en el listado de ningún POI porque no está publicado, y no está en ninguna biblioteca—: anonimizarlo solo dejaría una fila invisible e inmodificable para siempre. Es el mismo criterio que aplica [RN-70.5](#705-borrado-de-un-plano-de-la-biblioteca) cuando el propietario quita el plano de su biblioteca estando vivo.
 - La operación es atómica: un borrado parcial dejaría datos personales huérfanos. Si falla cualquier paso no se aplica ninguno y el error se devuelve según [EC-50.1](/docs/CODING_STANDARDS.md).
 - Al eliminarse sus sesiones quedan cerradas todas las del usuario, en todos sus dispositivos. Un
   JWT de acceso ya emitido sigue siendo válido hasta caducar, límite conocido y asumido del diseño
@@ -331,6 +549,33 @@ periódico las elimina físicamente.
 
 - No la invoca ningún caso de uso: es un proceso periódico del sistema. La complementa
   [RN-70.2](#702-borrado-de-cuenta), que borra las sesiones de una cuenta al eliminarla.
+
+### 70.5 Borrado de un plano de la biblioteca
+
+**ID**: RN-70.5
+**Nombre**: Borrado de un plano de la biblioteca.
+**Categoría**: Retención y borrado de datos.
+**Descripción**: Quitar un plano de [Tu Biblioteca] elimina siempre la referencia del usuario al plano. El plano en sí solo se elimina cuando nadie más lo tiene y nadie más puede llegar a él.
+
+**Condiciones de validación**:
+
+1. El usuario tiene el plano en [Tu Biblioteca] y solicita quitarlo.
+2. El usuario es el propietario del plano.
+3. El plano tiene `is_published` = FALSE.
+4. Ningún otro usuario tiene el plano en su biblioteca.
+
+**Acciones del sistema (salidas)**:
+
+- Si se cumple 1, el sistema elimina la fila de `user_layouts` de ese usuario y ese plano. Para un plano importado esto es todo: el plano de otro no se toca.
+- Si se cumplen además 2, 3 y 4, el sistema elimina físicamente el plano. Los `ON DELETE CASCADE` arrastran sus vinculaciones y, a través de ellas, sus upvotes.
+- Si se cumple 2 pero no 3, el plano sobrevive con su propietario intacto aunque este lo quite de su biblioteca: está publicado, otros usuarios pueden tenerlo importado o llegar a él desde el listado de un POI, y borrarlo se lo quitaría de las manos.
+- Aquí no se anonimiza. [RN-70.1](#701-anonimización-como-mínimo-exigible) exige la anonimización solo cuando eliminar el dato destruiría información que el sistema necesita conservar, y un plano no publicado que solo tenía su autor no la contiene: nadie más lo ha visto nunca.
+- Esta acción resuelve la pregunta que `diseño-tfg.md` dejaba abierta sobre qué ocurre con un plano borrado por el usuario.
+
+**Trazabilidad**:
+
+- [CU-13](/docs/especificacion-funcional.md#cu-13-borrado-de-un-plano-de-tu-biblioteca) Borrado de un plano de [Tu Biblioteca].
+- [CU-05](/docs/especificacion-funcional.md#cu-05-borrado-de-cuenta) Borrado de cuenta, que aplica el mismo criterio a través de [RN-70.2](#702-borrado-de-cuenta).
 
 ## RN-SEG
 
