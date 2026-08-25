@@ -163,20 +163,51 @@ VALUES ('Copia', now(), now(), TRUE,
 DELETE FROM layouts WHERE name = 'Original que se va a borrar';
 SELECT name, forked_from_layout_id FROM layouts WHERE name = 'Copia';
 
--- Sin ANALYZE, una tabla que solo ve ROLLBACK no tiene estadísticas y el
--- EXPLAIN de abajo no demostraría nada.
+\echo '== 11b. Volumen sintético para el bloque 12: planos, POIs y vinculaciones =='
+-- El bloque 10 borró el plano publicado y con él sus dos únicas vinculaciones:
+-- poi_layouts queda vacía. Sin filas, ANALYZE no le da al planificador ninguna
+-- cardinalidad real que usar. Aquí se generan por generate_series un puñado de
+-- POIs y unos cuantos cientos de planos, y se cruzan para poblar poi_layouts
+-- con unos cuantos miles de filas repartidas entre pocos poi_id.
+CREATE TEMP TABLE volumen AS
+WITH synth_layouts AS (
+    INSERT INTO layouts (name, creation_date, update_date, is_active)
+    SELECT 'Plano sintético ' || g, now(), now(), TRUE
+    FROM generate_series(1, 400) AS g
+    RETURNING layout_id
+), synth_pois AS (
+    INSERT INTO pois (display_name, full_address)
+    SELECT 'POI sintético ' || g, 'Dirección sintética ' || g
+    FROM generate_series(1, 8) AS g
+    RETURNING poi_id
+), inserted AS (
+    INSERT INTO poi_layouts (layout_id, poi_id, num_upvotes, linked_at)
+    SELECT l.layout_id, p.poi_id, (l.layout_id * 37 + p.poi_id * 17) % 100, now()
+    FROM synth_layouts l CROSS JOIN synth_pois p
+    RETURNING poi_layout_id, poi_id
+)
+SELECT (SELECT count(*) FROM synth_layouts)  AS planos,
+       (SELECT count(*) FROM synth_pois)     AS pois,
+       (SELECT count(*) FROM inserted)       AS vinculaciones,
+       (SELECT poi_id FROM inserted LIMIT 1) AS poi_muestra;
+
+SELECT planos, pois, vinculaciones, poi_muestra FROM volumen;
+
+-- Con la tabla ya poblada, ANALYZE le da al planificador su cardinalidad real
+-- en vez de las estadísticas por defecto de una tabla nunca analizada.
 ANALYZE poi_layouts;
 
 \echo '== 12. El índice (poi_id, num_upvotes DESC) sirve la ordenación =='
--- Se esperan un Index Scan sobre ix_poi_layouts_poi_id_num_upvotes y ningún Sort.
--- Con esta cantidad de filas el planificador puede preferir un Seq Scan; el
--- enable_seqscan = off fuerza la comparación y demuestra que el índice existe y
--- está en el orden correcto.
-SET LOCAL enable_seqscan = off;
+-- poi_muestra tiene 400 de las 3200 filas de poi_layouts (uno de los 8 poi_id
+-- sintéticos). Con estadísticas reales de una tabla con volumen, se espera que
+-- el planificador elija por sus propios méritos un Index Scan sobre
+-- ix_poi_layouts_poi_id_num_upvotes y ningún nodo Sort, sin forzar
+-- enable_seqscan: es la demostración fuerte de que el índice sirve para lo que
+-- se diseñó.
 EXPLAIN (COSTS OFF)
 SELECT pl.poi_layout_id, pl.layout_id, pl.num_upvotes
 FROM poi_layouts pl
-WHERE pl.poi_id = 1
+WHERE pl.poi_id = (SELECT poi_muestra FROM volumen)
 ORDER BY pl.num_upvotes DESC;
 
 ROLLBACK;

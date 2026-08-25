@@ -295,15 +295,28 @@ previsto: la query de purga (RN-30.3) devuelve solo el borrador; borrar el plano
 sus dos vinculaciones; y el `SET NULL` de la autorreferencia deja `forked_from_layout_id` a `NULL`
 en la copia cuando se borra el original.
 
-El bloque 12 lleva un `ANALYZE poi_layouts;` justo antes de su `EXPLAIN`, añadido tras una primera
-ejecución en la que **no dio el resultado que preveía el plan**: con `enable_seqscan = off` pero sin
-estadísticas, el planificador eligió `Bitmap Heap Scan` + `Bitmap Index Scan` sobre el índice
-correcto, con un nodo `Sort` explícito encima, en vez del `Index Scan` puro sin `Sort` que se
-buscaba demostrar. La causa, diagnosticada con una transacción de prueba aparte (desechada por
-`ROLLBACK`, sin tocar el script): `poi_layouts` nunca había pasado por un `ANALYZE`, porque todos
-los scripts de verificación que la pueblan terminan en `ROLLBACK` y ninguna fila real sobrevive
-para disparar el `autoanalyze`. Sin estadísticas, un `EXPLAIN` no demuestra nada, así que el
-`ANALYZE` no maquilla el resultado: lo hace medible. Con el `ANALYZE` añadido, la re-ejecución dio
-exactamente el plan previsto: `Index Scan using ix_poi_layouts_poi_id_num_upvotes on poi_layouts`,
-sin ningún nodo `Sort`. El `ANALYZE` se ejecuta dentro de la misma transacción que el resto del
-script y su efecto se deshace con el `ROLLBACK` final, igual que todo lo demás.
+El bloque 12 pasó por dos correcciones antes de quedar bien. La primera ejecución, tal como la
+escribía el plan, **no dio el resultado esperado**: con `enable_seqscan = off` pero sin que
+`poi_layouts` hubiera pasado nunca por un `ANALYZE`, el planificador eligió `Bitmap Heap Scan` +
+`Bitmap Index Scan` sobre el índice correcto, con un nodo `Sort` explícito encima, en vez del
+`Index Scan` puro sin `Sort` que se quería demostrar. Un `EXPLAIN` siempre refleja el plan que el
+optimizador elegiría de verdad; lo que falla sin estadísticas no es el `EXPLAIN` en sí, sino que el
+optimizador lo elige con una estimación de cardinalidad equivocada. Se añadió un
+`ANALYZE poi_layouts;` justo antes del `EXPLAIN`, y con eso la segunda ejecución sí dio el `Index
+Scan` sin `Sort` — pero por el motivo equivocado: el bloque 10, dos bloques antes, había borrado el
+plano publicado y con él sus dos únicas vinculaciones, así que `poi_layouts` estaba vacía en ese
+punto (`reltuples = 0` tras el `ANALYZE`), y con cero filas estimadas el planificador prefiere un
+`Index Scan` casi por definición. Ese resultado no demostraba que el índice sirviera la ordenación
+con datos reales, solo que Postgres no necesita pensar mucho cuando la tabla está vacía.
+
+La corrección definitiva añade, justo antes del `ANALYZE`, un bloque 11b que puebla `poi_layouts`
+con volumen sintético dentro de la misma transacción: 400 planos y 8 POIs generados con
+`generate_series`, cruzados entre sí para dejar 3200 vinculaciones repartidas en 8 `poi_id` (400
+filas por `poi_id`). Con ese volumen y el `ANALYZE` posterior, el bloque 12 ya no necesita forzar
+`enable_seqscan = off`: el planificador elige por sus propios méritos
+`Index Scan using ix_poi_layouts_poi_id_num_upvotes on poi_layouts`, sin ningún nodo `Sort`, contra
+uno de los `poi_id` sintéticos (`poi_muestra`) que tiene 400 de las 3200 filas de la tabla. Esa
+ausencia de `SET LOCAL` es la demostración fuerte: nadie fuerza al optimizador a nada, y aun así
+recorre el índice en el orden correcto. El `ANALYZE` y los tres `INSERT` del volumen sintético
+corren dentro de la misma transacción que el resto del script, así que su efecto —filas y
+estadísticas por igual— se deshace con el `ROLLBACK` final.
