@@ -236,3 +236,80 @@ El bloque 1 comprueba de paso algo que no es evidente: el hash que calcula Postg
 `encode(sha256(...), 'hex')` coincide carácter a carácter con el que produce `sha256sum` por su
 cuenta sobre el mismo texto. Es la garantía de que el hash que calcule .NET encontrará su fila por
 el índice, que es de lo que depende el refresco entero (RN-SEG-02).
+
+## Registro: plan «Modelado de datos de planos, POIs, biblioteca y valoraciones»
+
+Plan del 2026-08-25. Su texto vive en
+`docs/superpowers/plans/2026-08-25-modelado-de-datos-de-planos.md`.
+
+Etapa 1 de dos: documentos normativos y esquema. Sin tests automáticos, por el mismo motivo que los
+dos planes de datos anteriores —EC-60.1 no obliga a ninguno aquí, y EC-60.2 prohíbe los de la
+configuración fluida de EF Core—. Las reglas RN-30.1 a RN-30.5, RN-40.1 a RN-40.3 y RN-70.5 se
+escriben en esta etapa y se implementan, con sus tests obligatorios, en la etapa 2.
+
+| Tarea | Cómo se verificó | Resultado |
+|---|---|---|
+| 1. `arquitectura-de-datos.md` | `grep` de los nombres viejos y de los enlaces | Correcto; cero `place_layouts`, `poi` en singular como tabla o `postal_code smallint` fuera de prosa explicativa intencionada; cero enlaces a `/Documentacion/` |
+| 2. `logica-de-negocio.md` | `grep` de las nueve reglas y de sus anclas | Correcto; RN-30.1 a RN-30.5, RN-40.1 a RN-40.3 y RN-70.5 presentes con encabezado literal |
+| 3. `especificacion-funcional.md` | `grep` de CU-01 a CU-17 y trazabilidad en los dos sentidos | Correcto; los once CU-07 a CU-17 completos, trazabilidad cruzada con `logica-de-negocio.md` verificada en ambos sentidos |
+| 4. `diseño-tfg.md` | `grep` de `PENDIENTE` | Correcto; el `PENDIENTE` del borrado de un plano de la biblioteca queda resuelto con el enlace a RN-70.5 |
+| 5. Entidades y configuración | Compilación, y `grep` de EF Core en `Domain` | `Build succeeded`, 0 avisos, 0 errores; `grep` de `EntityFrameworkCore` en `Tfg.Domain` sin resultados |
+| 6. Migración | Los once puntos del SQL, y `\d` de las cinco tablas | Los once puntos conformes al diseño; `\d` de `layouts`, `user_layouts`, `pois`, `poi_layouts` y `upvotes` conforme; `Build succeeded` |
+| 7. Verificación del esquema | Los doce bloques del script | Once de doce dieron el resultado esperado; el bloque 12 no reprodujo el plan de ejecución previsto (ver detalle abajo) |
+
+Igual que en los registros anteriores, la tabla resume y esta subsección da, tarea por tarea, el
+comando exacto y el resultado con todo su detalle. Las tareas 1 a 6 las ejecutaron sesiones
+anteriores de este mismo plan; sus comandos y salidas literales están en
+`.superpowers/sdd/2026-08-25-modelado-de-datos-de-planos/task-{1..6}-report.md`. Esta sesión
+ejecutó la tarea 7, cuyo detalle completo (comando, salida literal de `psql` de los doce bloques,
+veredicto bloque a bloque y la comprobación del `ROLLBACK`) está en
+`.superpowers/sdd/2026-08-25-modelado-de-datos-de-planos/task-7-report.md`.
+
+### El script de verificación de planos
+
+`Backend/scripts/verificacion-planos.sql` crea dos usuarios, dos POIs —uno de Google Maps y uno
+personalizado—, dos planos, tres referencias de biblioteca, dos vinculaciones y un voto; ejecuta las
+doce comprobaciones y termina en `ROLLBACK`, así que no deja rastro (comprobado: los recuentos de
+`layouts`, `pois`, `poi_layouts`, `user_layouts` y `upvotes` vuelven a `0` tras ejecutarlo).
+
+Los dos bloques que más valen son el 8 y el 9, y los dos dieron exactamente el resultado esperado.
+El 8 demuestra que decrementar los contadores y borrar los upvotes **antes** que el usuario deja
+`num_upvotes` cuadrado, que es exactamente lo que un `ON DELETE CASCADE` a secas no consigue,
+porque un borrado en cascada no pasa nunca por la aplicación: es la justificación entera de por qué
+el contador se mantiene en `Tfg.Application` y no en un *trigger*. El 9 demuestra las dos políticas
+de borrado conviviendo en la misma operación: `SET NULL` para el plano, que sobrevive anonimizado
+(`planos_anonimizados = 2`), y `CASCADE` para la referencia de biblioteca (`referencias = 0`), que
+es dato personal puro.
+
+Los bloques 1, 2, 3, 5 y 6 provocan errores a propósito y por eso el script se ejecuta **sin**
+`ON_ERROR_STOP`; cada uno va envuelto en su `SAVEPOINT`, que deja viva la transacción para los
+bloques siguientes. Los cinco dieron el error exacto que predecía el plan, con el nombre de
+restricción tal cual lo generó `EFCore.NamingConventions`: `ix_pois_place_id`,
+`ck_pois_place_id_or_address`, `ck_pois_coordinates_complete`, `ix_poi_layouts_layout_id_poi_id` y
+`ck_poi_layouts_num_upvotes_non_negative`.
+
+El bloque 4 comprueba el defecto más concreto que este plan corrige: `postal_code` conserva el cero
+inicial de Álava (`01001`), que el `smallint` anterior perdía, y admite códigos por encima de 32 767,
+que el `smallint` no podía ni almacenar. Los bloques 7, 10 y 11 también dieron el resultado
+previsto: la query de purga (RN-30.3) devuelve solo el borrador; borrar el plano publicado arrastra
+sus dos vinculaciones; y el `SET NULL` de la autorreferencia deja `forked_from_layout_id` a `NULL`
+en la copia cuando se borra el original.
+
+**El bloque 12 no dio el resultado que preveía el plan**, y esa expectativa se corrige aquí en vez
+de disimularla (EC-80.6). El plan esperaba un `Index Scan` sobre
+`ix_poi_layouts_poi_id_num_upvotes` sin nodo `Sort`. La ejecución literal del script, con
+`enable_seqscan = off`, produjo en su lugar un `Bitmap Heap Scan` con `Bitmap Index Scan` sobre ese
+mismo índice y un nodo `Sort` explícito por encima. El índice en sí está bien: `\d poi_layouts` y
+`pg_indexes` confirman que existe como `btree (poi_id, num_upvotes DESC)`, en el orden correcto. La
+causa, diagnosticada aparte con una transacción de prueba desechada por `ROLLBACK` y sin tocar el
+script del brief, es que `poi_layouts` nunca ha pasado por un `ANALYZE` en esta base de datos —todos
+los scripts de verificación que la pueblan terminan en `ROLLBACK`, así que nunca queda una fila real
+que dispare el `autoanalyze`—, y sin estadísticas el planificador no confía en que un `Index Scan`
+evite el `Sort`, aunque `enable_seqscan = off` elimine el recorrido secuencial de la comparación. Al
+ejecutar `ANALYZE poi_layouts;` dentro de esa misma transacción de prueba, la consulta del bloque 12
+sí produjo el plan previsto: `Index Scan using ix_poi_layouts_poi_id_num_upvotes on poi_layouts`,
+sin ningún nodo `Sort`. No es un defecto del esquema —el índice existe y está en el orden
+correcto—, sino una limitación de la técnica de verificación: una base de datos que solo ve
+transacciones que hacen `ROLLBACK` nunca acumula las estadísticas que el planificador necesita para
+decidir bien. El script no se modificó para forzar este resultado, siguiendo la instrucción de no
+retocarlo a ciegas hasta que dé verde.

@@ -10,16 +10,18 @@ por co-ocurrencia y sugerencia de recetas por IA.
 
 **Estado (agosto 2026):** el diseño está completo en `docs/` y el backend tiene ya sus cimientos de
 datos en git. Backend: los cuatro proyectos de Clean Architecture y los tres de test compilan sin
-avisos; existen `User`, `Argon2PasswordHasher` y `AppDbContext`, y dos migraciones —`InitialCreate`
-(solo `users`) y `AddCatalogAndPricing`, que crea las diez tablas del catálogo normalizado, los
-puntos de venta, las ofertas, los precios y las listas de la compra, con la extensión `pg_trgm`—.
-`CatalogSeeder` carga en Development el vocabulario de atributos y un catálogo inicial pequeño; el
-catálogo completo se redacta en el plan 3, a partir del primer scrape real. Hay entidades y
-configuración con API fluida, pero **todavía ninguna lógica de negocio**: sin manejadores, sin
-controladores, y en `IAppDbContext` sigue habiendo un único `DbSet`, el de `Users`. Frontend: el
-árbol de `features/` está creado con `.gitkeep`, pero `App.tsx` sigue siendo la demo de Vite. Los
-`.gitkeep` marcan la estructura prevista: no borrarlos al rellenarla. Antes de implementar cualquier
-cosa, lee el documento de diseño correspondiente: la especificación manda sobre el código.
+avisos; existen `User`, `Argon2PasswordHasher` y `AppDbContext`, y cuatro migraciones —
+`InitialCreate` (solo `users`), `AddCatalogAndPricing`, que crea las diez tablas del catálogo
+normalizado, los puntos de venta, las ofertas, los precios y las listas de la compra, con la
+extensión `pg_trgm`; `AddSessions`, que crea `sessions` y `refresh_tokens`; y `AddLayouts`, que crea
+las cinco tablas de planos, POIs, biblioteca y valoraciones (`layouts`, `pois`, `user_layouts`,
+`poi_layouts` y `upvotes`)—. `CatalogSeeder` carga en Development el vocabulario de atributos y un
+catálogo inicial pequeño; el catálogo completo se redacta en el plan 3, a partir del primer scrape
+real. Hay entidades y configuración con API fluida, pero **todavía ninguna lógica de negocio**: sin
+manejadores, sin controladores, y en `IAppDbContext` sigue habiendo un único `DbSet`, el de `Users`.
+Frontend: el árbol de `features/` está creado con `.gitkeep`, pero `App.tsx` sigue siendo la demo de
+Vite. Los `.gitkeep` marcan la estructura prevista: no borrarlos al rellenarla. Antes de implementar
+cualquier cosa, lee el documento de diseño correspondiente: la especificación manda sobre el código.
 
 El idioma del proyecto es el **español** — documentación, mensajes de commit y comentarios.
 
