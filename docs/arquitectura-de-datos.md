@@ -231,10 +231,10 @@ Antes era el propio producto (`item_id` + `name` = «Leche»); ahora es el conce
 sus variantes en `catalog_terms` («Leche», no «Leche sin lactosa»). Es de solo lectura: los
 elementos se añaden desde el sistema, el usuario no tiene acceso a añadir conceptos nuevos.
 
-| Nombre de atributo | Tipo de dato | Tipo de clave | Constraints |
-| ------------------- | ------------ | -------------- | ----------- |
-| `item_id`           | SERIAL       | Primary Key    |             |
-| `name`               | varchar(100) |               | NOT NULL, UNIQUE |
+| Nombre de atributo | Tipo de dato | Tipo de clave | Constraints      |
+| ------------------ | ------------ | ------------- | ---------------- |
+| `item_id`          | SERIAL       | Primary Key   |                  |
+| `name`             | varchar(100) |               | NOT NULL, UNIQUE |
 
 tabla [catalog_terms]
 
@@ -242,12 +242,12 @@ Lo que ve el usuario en el desplegable de autocompletado, y a la vez el léxico 
 scraping. Cada concepto tiene al menos un término «desnudo» (`label` = «Leche», `attributes`
 vacío), de modo que el autocompletado consulta una sola tabla.
 
-| Nombre de atributo | Tipo de dato | Tipo de clave           | Constraints |
-| ------------------- | ------------ | ------------------------ | ----------- |
-| `term_id`            | SERIAL       | Primary Key              |             |
-| `item_id`            | integer      | FK catalog_items table   | NOT NULL, ON DELETE CASCADE |
-| `label`              | varchar(120) |                          | NOT NULL, UNIQUE |
-| `attributes`         | JSONB        |                          | NOT NULL, DEFAULT `'{}'` |
+| Nombre de atributo | Tipo de dato | Tipo de clave          | Constraints                 |
+| ------------------ | ------------ | ---------------------- | --------------------------- |
+| `term_id`          | SERIAL       | Primary Key            |                             |
+| `item_id`          | integer      | FK catalog_items table | NOT NULL, ON DELETE CASCADE |
+| `label`            | varchar(120) |                        | NOT NULL, UNIQUE            |
+| `attributes`       | JSONB        |                        | NOT NULL, DEFAULT `'{}'`    |
 
 `label` es el texto que ve el usuario, p. ej. «Leche sin lactosa». `attributes` son los atributos
 deducidos del término, en JSON, p. ej. `{"lactosa":"sin"}`. `item_id` borra en cascada: un término
@@ -265,10 +265,10 @@ Las variantes de escritura reales del corpus de scraping: `s/lactosa`, `desnat.`
 plurales. Absorbe la suciedad de los catálogos sin ensuciar los `label` que ve el usuario en el
 desplegable.
 
-| Nombre de atributo | Tipo de dato | Tipo de clave           | Constraints |
-| ------------------- | ------------ | ------------------------ | ----------- |
-| `synonym`            | varchar(120) | Primary Key              |             |
-| `term_id`            | integer      | FK catalog_terms table   | NOT NULL, ON DELETE CASCADE |
+| Nombre de atributo | Tipo de dato | Tipo de clave          | Constraints                 |
+| ------------------ | ------------ | ---------------------- | --------------------------- |
+| `synonym`          | varchar(120) | Primary Key            |                             |
+| `term_id`          | integer      | FK catalog_terms table | NOT NULL, ON DELETE CASCADE |
 
 `term_id` borra en cascada: un sinónimo no significa nada sin su término.
 
@@ -280,10 +280,10 @@ ej. «sin lactosa») es un filtro duro en el escaneo de precios y nunca se relaj
 relajable (p. ej. «desnatada») sí se puede degradar. Valores iniciales: `lactosa` y `gluten`
 restrictivos; `grasa` y `tratamiento` relajables.
 
-| Nombre de atributo | Tipo de dato | Tipo de clave | Constraints |
-| ------------------- | ------------ | -------------- | ----------- |
-| `attribute_key`      | varchar(30)  | Primary Key    |             |
-| `is_restrictive`     | bool         |               | NOT NULL, DEFAULT FALSE |
+| Nombre de atributo | Tipo de dato | Tipo de clave | Constraints             |
+| ------------------ | ------------ | ------------- | ----------------------- |
+| `attribute_key`    | varchar(30)  | Primary Key   |                         |
+| `is_restrictive`   | bool         |               | NOT NULL, DEFAULT FALSE |
 
 ## Listas de la compra
 
@@ -361,10 +361,10 @@ acciones de «suscribirse» y «desuscribirse» del catálogo de funcionalidades
 tenían tabla propia. El escaneo de precios de una lista solo busca ofertas en los sitios a los que
 el usuario está suscrito.
 
-| Nombre de atributo | Tipo de dato | Tipo de clave               | Constraints |
-| ------------------- | ------------ | ----------------------------- | ----------- |
-| `user_id`            | integer      | Primary Key, FK users table   | NOT NULL, ON DELETE CASCADE |
-| `site_id`            | integer      | Primary Key, FK sites table   | NOT NULL, ON DELETE CASCADE |
+| Nombre de atributo | Tipo de dato | Tipo de clave               | Constraints                 |
+| ------------------ | ------------ | --------------------------- | --------------------------- |
+| `user_id`          | integer      | Primary Key, FK users table | NOT NULL, ON DELETE CASCADE |
+| `site_id`          | integer      | Primary Key, FK sites table | NOT NULL, ON DELETE CASCADE |
 
 `user_id` borra en cascada: la suscripción es dato personal sin uso estadístico, se elimina con la
 cuenta (ver [RN-70.2](/docs/logica-de-negocio.md#rn-70-retención-y-borrado-de-datos)). `site_id`
@@ -382,23 +382,23 @@ tabla [site_products]
 La oferta de un sitio para un producto, con el dato crudo del scraping intacto y el emparejamiento
 con el catálogo cuando se ha resuelto.
 
-| Nombre de atributo        | Tipo de dato   | Tipo de clave                | Constraints |
-| --------------------------- | -------------- | ------------------------------ | ----------- |
-| `site_product_id`           | SERIAL         | Primary Key                    |             |
-| `site_id`                   | integer        | FK sites table                 | NOT NULL, ON DELETE RESTRICT |
-| `item_id`                   | integer        | FK catalog_items table         | NULL, ON DELETE SET NULL |
-| `raw_name`                  | varchar(200)   |                                 | NOT NULL    |
-| `brand`                     | varchar(80)    |                                 | NULL        |
-| `attributes`                | JSONB          |                                 | NOT NULL, DEFAULT `'{}'` |
-| `net_content`                | numeric(8,3)   |                                 | NULL        |
-| `unit`                       | varchar(5)     |                                 | NULL        |
-| `gtin`                       | varchar(14)    |                                 | NULL        |
-| `url`                        | varchar(500)   |                                 | NULL        |
-| `external_id`                | varchar(100)   |                                 | NULL        |
-| `match_status`               | smallint       |                                 | NOT NULL    |
-| `last_seen_at`               | timestamp +TZ  |                                 | NOT NULL    |
-| `current_price`              | numeric(10,2)  |                                 | NULL        |
-| `current_price_per_unit`     | numeric(10,4)  |                                 | NULL        |
+| Nombre de atributo       | Tipo de dato  | Tipo de clave          | Constraints                  |
+| ------------------------ | ------------- | ---------------------- | ---------------------------- |
+| `site_product_id`        | SERIAL        | Primary Key            |                              |
+| `site_id`                | integer       | FK sites table         | NOT NULL, ON DELETE RESTRICT |
+| `item_id`                | integer       | FK catalog_items table | NULL, ON DELETE SET NULL     |
+| `raw_name`               | varchar(200)  |                        | NOT NULL                     |
+| `brand`                  | varchar(80)   |                        | NULL                         |
+| `attributes`             | JSONB         |                        | NOT NULL, DEFAULT `'{}'`     |
+| `net_content`            | numeric(8,3)  |                        | NULL                         |
+| `unit`                   | varchar(5)    |                        | NULL                         |
+| `gtin`                   | varchar(14)   |                        | NULL                         |
+| `url`                    | varchar(500)  |                        | NULL                         |
+| `external_id`            | varchar(100)  |                        | NULL                         |
+| `match_status`           | smallint      |                        | NOT NULL                     |
+| `last_seen_at`           | timestamp +TZ |                        | NOT NULL                     |
+| `current_price`          | numeric(10,2) |                        | NULL                         |
+| `current_price_per_unit` | numeric(10,4) |                        | NULL                         |
 
 `site_id` con `ON DELETE RESTRICT`: borrar un sitio arrastraría su histórico de precios; retirar
 una cadena tiene que ser una decisión explícita. `item_id` con `ON DELETE SET NULL`: el
@@ -426,13 +426,13 @@ Histórico puro de precios, *append-only*. El camino de lectura no lo toca nunca
 cambia respecto al último, así la tabla es una función escalonada en vez de una copia diaria del
 catálogo entero: se mantiene pequeña y sigue siendo histórico completo.
 
-| Nombre de atributo | Tipo de dato   | Tipo de clave                    | Constraints |
-| ------------------- | -------------- | ----------------------------------- | ----------- |
-| `price_id`           | SERIAL         | Primary Key                         |             |
-| `site_product_id`    | integer        | FK site_products table              | NOT NULL, ON DELETE CASCADE |
-| `price`              | numeric(10,2)  |                                     | NOT NULL    |
-| `price_per_unit`     | numeric(10,4)  |                                     | NULL        |
-| `scraped_at`         | timestamp +TZ  |                                     | NOT NULL    |
+| Nombre de atributo | Tipo de dato  | Tipo de clave          | Constraints                 |
+| ------------------ | ------------- | ---------------------- | --------------------------- |
+| `price_id`         | SERIAL        | Primary Key            |                             |
+| `site_product_id`  | integer       | FK site_products table | NOT NULL, ON DELETE CASCADE |
+| `price`            | numeric(10,2) |                        | NOT NULL                    |
+| `price_per_unit`   | numeric(10,4) |                        | NULL                        |
+| `scraped_at`       | timestamp +TZ |                        | NOT NULL                    |
 
 `price_per_unit` es el precio en €/l o €/kg; nulo si no se conoce el formato del producto.
 `site_product_id` con `ON DELETE CASCADE`: el histórico pertenece a la oferta.
