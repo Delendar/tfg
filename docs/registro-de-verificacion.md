@@ -265,6 +265,13 @@ ejecutó la tarea 7, cuyo detalle completo (comando, salida literal de `psql` de
 veredicto bloque a bloque y la comprobación del `ROLLBACK`) está en
 `.superpowers/sdd/2026-08-25-modelado-de-datos-de-planos/task-7-report.md`.
 
+La revisión final de la rama, tras la tarea 7, corrigió los bloques 10 y 12 del script —añadiendo un
+usuario y un voto antes del bloque 10 para que demuestre también la cascada sobre `upvotes`, y
+alineando el `EXPLAIN` del bloque 12 con la Query 1 documentada— y reejecutó el script entero. El
+detalle de esa reejecución y de los otros siete hallazgos corregidos está en
+`.superpowers/sdd/2026-08-25-modelado-de-datos-de-planos/final-fix-report.md`; el resultado de los
+bloques 10 y 12 se documenta a continuación, en el detalle de la tarea 7.
+
 ### El script de verificación de planos
 
 `Backend/scripts/verificacion-planos.sql` crea dos usuarios, dos POIs —uno de Google Maps y uno
@@ -295,6 +302,25 @@ previsto: la query de purga (RN-30.3) devuelve solo el borrador; borrar el plano
 sus dos vinculaciones; y el `SET NULL` de la autorreferencia deja `forked_from_layout_id` a `NULL`
 en la copia cuando se borra el original.
 
+La revisión final de la rama añadió un bloque 9b, justo antes del 10: para entonces los bloques 8 y
+9 ya habían vaciado `upvotes` y borrado a los dos usuarios de la fixture, así que el bloque 10 no
+llegaba a arrastrar ningún voto en su `DELETE`. El 9b crea un tercer usuario
+(`verificacion_votante`) y un voto sobre la vinculación al POI de Maps del plano publicado. Con eso,
+la reejecución del bloque 10 sí demuestra la cascada `layouts -> poi_layouts -> upvotes` que exige
+RN-70.5: tras el `DELETE`, tanto `vinculaciones` como `upvotes` dan `0`.
+
+```
+== 9b. Nuevo votante y upvote sobre el plano publicado, antes de borrarlo ==
+INSERT 0 1
+INSERT 0 1
+== 10. Borrar un plano arrastra vinculaciones y upvotes: se esperan 0 y 0 ==
+DELETE 1
+ vinculaciones | upvotes
+---------------+---------
+             0 |       0
+(1 row)
+```
+
 El bloque 12 pasó por dos correcciones antes de quedar bien. La primera ejecución, tal como la
 escribía el plan, **no dio el resultado esperado**: con `enable_seqscan = off` pero sin que
 `poi_layouts` hubiera pasado nunca por un `ANALYZE`, el planificador eligió `Bitmap Heap Scan` +
@@ -312,11 +338,59 @@ con datos reales, solo que Postgres no necesita pensar mucho cuando la tabla est
 La corrección definitiva añade, justo antes del `ANALYZE`, un bloque 11b que puebla `poi_layouts`
 con volumen sintético dentro de la misma transacción: 400 planos y 8 POIs generados con
 `generate_series`, cruzados entre sí para dejar 3200 vinculaciones repartidas en 8 `poi_id` (400
-filas por `poi_id`). Con ese volumen y el `ANALYZE` posterior, el bloque 12 ya no necesita forzar
-`enable_seqscan = off`: el planificador elige por sus propios méritos
+filas por `poi_id`). Con ese volumen y el `ANALYZE` posterior, el bloque 12 —tal como estaba
+entonces, un `SELECT` suelto sobre `poi_layouts`— ya no necesitaba forzar `enable_seqscan = off`: el
+planificador elegía por sus propios méritos
 `Index Scan using ix_poi_layouts_poi_id_num_upvotes on poi_layouts`, sin ningún nodo `Sort`, contra
-uno de los `poi_id` sintéticos (`poi_muestra`) que tiene 400 de las 3200 filas de la tabla. Esa
-ausencia de `SET LOCAL` es la demostración fuerte: nadie fuerza al optimizador a nada, y aun así
-recorre el índice en el orden correcto. El `ANALYZE` y los tres `INSERT` del volumen sintético
-corren dentro de la misma transacción que el resto del script, así que su efecto —filas y
-estadísticas por igual— se deshace con el `ROLLBACK` final.
+uno de los `poi_id` sintéticos (`poi_muestra`) que tenía 400 de las 3200 filas de la tabla.
+
+La revisión final de la rama detectó que ese `SELECT` no era la Query 1 documentada en
+`arquitectura-de-datos.md` —que lleva un `JOIN` con `layouts` filtrando por `is_published`— y
+reescribió el bloque 12 para explicar la consulta real. Con el `JOIN`, el plan cambia: en este punto
+de la fixture no queda ningún plano publicado (el único publicado lo borró el bloque 10, y los 400
+planos sintéticos del bloque 11b nacen con `is_published` = FALSE por defecto), así que el
+planificador prefiere un `Hash Join` contra un `Seq Scan` de `layouts` con `Filter: is_published`, y
+antepone un nodo `Sort` explícito sobre `num_upvotes DESC` porque un `Hash Join` no conserva el
+orden de su lado sondeado. `poi_layouts` se sigue leyendo por `Bitmap Index Scan` sobre
+`ix_poi_layouts_poi_id_num_upvotes`, pero el `Sort` ya no desaparece:
+
+```
+== 12. El índice (poi_id, num_upvotes DESC) sirve la Query 1 documentada ==
+                                QUERY PLAN
+--------------------------------------------------------------------------
+ Sort
+   Sort Key: pl.num_upvotes DESC
+   InitPlan 1
+     ->  Seq Scan on volumen
+   ->  Hash Join
+         Hash Cond: (pl.layout_id = l.layout_id)
+         ->  Bitmap Heap Scan on poi_layouts pl
+               Recheck Cond: (poi_id = (InitPlan 1).col1)
+               ->  Bitmap Index Scan on ix_poi_layouts_poi_id_num_upvotes
+                     Index Cond: (poi_id = (InitPlan 1).col1)
+         ->  Hash
+               ->  Seq Scan on layouts l
+                     Filter: is_published
+(13 rows)
+```
+
+Se deja constancia tal cual, sin retocar la consulta para forzarla a dar verde: el índice
+`(poi_id, num_upvotes DESC)` sirve el filtro por `poi_id` de la Query 1, pero la Query 1 completa
+—con el `JOIN` y el filtro por `is_published`— no evita el `Sort` en esta fixture, porque `layouts`
+no tiene ningún plano publicado con el que el planificador pueda preferir un `Nested Loop` que
+conserve el orden del índice. La afirmación de `arquitectura-de-datos.md` de que el índice «la
+sirve entera desde el índice» valía, como mucho, para el `SELECT` suelto sobre `poi_layouts` sin el
+`JOIN`; se corrigió aparte a «sirve el filtro y la ordenación sin `Sort`», que es lo que de verdad
+se demuestra sobre esa tabla en solitario, y no lo que se acaba de comprobar aquí con la Query 1
+completa.
+
+El `ANALYZE` y los tres `INSERT` del volumen sintético corren dentro de la misma transacción que el
+resto del script. El `ROLLBACK` deshace las filas —los recuentos de `layouts`, `pois` y
+`poi_layouts` vuelven a `0`—, pero no deshace el efecto del `ANALYZE`: `pg_class.reltuples` y
+`relpages` se actualizan *in place*, fuera de la transacción, y tras el `ROLLBACK` se comprobó con
+una consulta de solo lectura que `poi_layouts.reltuples` seguía marcando `3200` con la tabla vacía.
+Tampoco retroceden las secuencias de identidad que la fixture consumió: `pois_poi_id_seq` y
+`layouts_layout_id_seq` quedaron en valores más altos que antes de ejecutar el script, porque
+`nextval` no es transaccional. El «no deja rastro» de este script se refiere a las filas —que es
+cierto, y es lo que permite reejecutarlo tantas veces como haga falta sin que la fixture anterior
+interfiera—, no a las estadísticas del planificador ni a las secuencias.

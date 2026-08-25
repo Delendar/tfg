@@ -214,6 +214,9 @@ Por razones de velocidad de respuesta se crean índices para lo siguiente:
 - Índice **parcial** sobre `creation_date` con filtro `WHERE NOT is_active`. Es exactamente la fila
   que busca la purga de [RN-30.3](/docs/logica-de-negocio.md#303-purga-de-borradores), y al ser
   parcial deja fuera del índice todos los planos vivos, que son la inmensa mayoría.
+- `forked_from_layout_id`, para el `ON DELETE SET NULL` de la autorreferencia
+  ([RN-30.4](/docs/logica-de-negocio.md#304-fork-de-un-plano-ajeno)). Lo crea EF Core por
+  convención, al ser una clave ajena sin índice explícito.
 
 [RN-30.5](/docs/logica-de-negocio.md#305-requisito-de-publicación) —publicar exige al menos un POI
 vinculado— **no puede ser un CHECK**, porque cruza dos tablas. Se valida en `Tfg.Application` antes
@@ -223,8 +226,8 @@ Queries útiles más allá de los básicos CRUD:
 Query 1 - Recuperar los planos de los que un usuario es propietario.
 Datos entrantes: `user_id`
 Datos salientes: lista de `layout_id` & `name` & `update_date` & `is_published`
-Query 2 - Purga de borradores. Elimina las filas con `is_active` = FALSE y `creation_date` + 1 día
-anterior al instante actual. Borrado físico; el `CASCADE` de
+Query 2 - Purga de borradores. Elimina las filas con `is_active` = FALSE y `creation_date` anterior
+a `now() - INTERVAL '1 day'`. Borrado físico; el `CASCADE` de
 [user_layouts](#guardados) arrastra la referencia del propietario. Ver
 [RN-30.3](/docs/logica-de-negocio.md#303-purga-de-borradores).
 Datos entrantes: void
@@ -413,7 +416,8 @@ duplicar la vinculación y partir los votos del mismo plano en el mismo local en
 Por razones de velocidad de respuesta se crean índices para lo siguiente:
 
 - `(poi_id, num_upvotes DESC)`. Es la consulta principal del subsistema —los planos de un POI
-  ordenados por valoración— y la sirve entera desde el índice, sin ordenación en memoria.
+  ordenados por valoración— y sirve el filtro y la ordenación sin un nodo `Sort`. No es un índice
+  cubridor: `poi_layout_id` y `layout_id` se leen del *heap*.
 - El propio `UNIQUE (layout_id, poi_id)` sirve, por su prefijo, el sentido inverso —las
   vinculaciones de un plano— y la comprobación de
   [RN-30.5](/docs/logica-de-negocio.md#305-requisito-de-publicación) antes de publicar. No hace

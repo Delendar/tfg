@@ -125,7 +125,7 @@ ROLLBACK TO SAVEPOINT antes_contador;
 
 \echo '== 7. Query de purga (RN-30.3): se espera una fila, el borrador =='
 SELECT layout_id, is_active FROM layouts
-WHERE NOT is_active AND creation_date + INTERVAL '1 day' < now();
+WHERE NOT is_active AND creation_date < now() - INTERVAL '1 day';
 
 \echo '== 8. Borrado de cuenta del lector: se esperan 0 upvotes, 0 referencias y contador 0 =='
 -- RN-70.2: los upvotes se borran ANTES que el usuario, decrementando en bloque.
@@ -150,9 +150,26 @@ SELECT (SELECT count(*) FROM layouts WHERE owner_id IS NULL) AS planos_anonimiza
        (SELECT count(*) FROM user_layouts) AS referencias,
        (SELECT count(*) FROM poi_layouts) AS vinculaciones;
 
-\echo '== 10. Borrar un plano arrastra sus vinculaciones: se esperan 0 vinculaciones =='
+\echo '== 9b. Nuevo votante y upvote sobre el plano publicado, antes de borrarlo =='
+-- El bloque 8 borró el upvote del lector y el bloque 9 borró al autor: en este
+-- punto la tabla upvotes está vacía y no queda ningún usuario vivo. Para que el
+-- bloque 10 demuestre RN-70.5 (la cascada layouts -> poi_layouts -> upvotes)
+-- hace falta un usuario vivo y un voto sobre una vinculación que ese bloque va
+-- a borrar.
+INSERT INTO users (email, username, password_hash, is_verified)
+VALUES ('planos.votante@example.com', 'verificacion_votante',
+        '$argon2id$v=19$m=19456,t=2,p=1$c2FsdGVkc2FsdGVk$aGFzaGVkaGFzaGVk', TRUE);
+
+INSERT INTO upvotes (user_id, poi_layout_id, created_at)
+SELECT (SELECT user_id FROM users WHERE username = 'verificacion_votante'),
+       pl.poi_layout_id, now()
+FROM ids i
+JOIN poi_layouts pl ON pl.layout_id = i.publicado AND pl.poi_id = i.poi_maps;
+
+\echo '== 10. Borrar un plano arrastra vinculaciones y upvotes: se esperan 0 y 0 =='
 DELETE FROM layouts WHERE layout_id = (SELECT publicado FROM ids);
-SELECT count(*) AS vinculaciones FROM poi_layouts;
+SELECT (SELECT count(*) FROM poi_layouts) AS vinculaciones,
+       (SELECT count(*) FROM upvotes)     AS upvotes;
 
 \echo '== 11. SET NULL de la autorreferencia: se espera forked_from_layout_id = NULL =='
 INSERT INTO layouts (name, creation_date, update_date, is_active)
@@ -197,17 +214,19 @@ SELECT planos, pois, vinculaciones, poi_muestra FROM volumen;
 -- en vez de las estadísticas por defecto de una tabla nunca analizada.
 ANALYZE poi_layouts;
 
-\echo '== 12. El índice (poi_id, num_upvotes DESC) sirve la ordenación =='
+\echo '== 12. El índice (poi_id, num_upvotes DESC) sirve la Query 1 documentada =='
 -- poi_muestra tiene 400 de las 3200 filas de poi_layouts (uno de los 8 poi_id
--- sintéticos). Con estadísticas reales de una tabla con volumen, se espera que
--- el planificador elija por sus propios méritos un Index Scan sobre
--- ix_poi_layouts_poi_id_num_upvotes y ningún nodo Sort, sin forzar
--- enable_seqscan: es la demostración fuerte de que el índice sirve para lo que
--- se diseñó.
+-- sintéticos). Es la Query 1 de arquitectura-de-datos.md: JOIN con layouts por
+-- layout_id, filtrando por is_published, sin forzar enable_seqscan. Sin
+-- ningún plano publicado en esta fixture, el JOIN puede hacer que el
+-- planificador prefiera un Hash Join con un Sort explícito en vez del Index
+-- Scan sin Sort que da el mismo filtro sobre poi_layouts en solitario: el
+-- resultado real, sea cual sea, se deja tal cual en el registro.
 EXPLAIN (COSTS OFF)
-SELECT pl.poi_layout_id, pl.layout_id, pl.num_upvotes
+SELECT pl.poi_layout_id, pl.layout_id, l.name, pl.num_upvotes
 FROM poi_layouts pl
-WHERE pl.poi_id = (SELECT poi_muestra FROM volumen)
+JOIN layouts l ON l.layout_id = pl.layout_id
+WHERE pl.poi_id = (SELECT poi_muestra FROM volumen) AND l.is_published
 ORDER BY pl.num_upvotes DESC;
 
 ROLLBACK;

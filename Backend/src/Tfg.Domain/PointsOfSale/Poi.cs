@@ -24,7 +24,7 @@ public class Poi
     /// </summary>
     public string? PlaceId { get; set; }
 
-    /// <summary>Nombre del sitio, por ejemplo «Gadis Alfonso Molina».</summary>
+    /// <summary>Nombre del punto de venta, por ejemplo «Gadis Alfonso Molina».</summary>
     public string DisplayName { get; set; } = string.Empty;
 
     /// <summary>Cadena con escaneo de precios a la que pertenece, o <c>null</c>.</summary>

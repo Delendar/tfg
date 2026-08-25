@@ -14,7 +14,7 @@ public class PoiConfiguration : IEntityTypeConfiguration<Poi>
         builder.ToTable("pois", t =>
         {
             // «Se prevendrá que haya entradas vacías»: si el usuario no localiza
-            // el sitio en el mapa, tiene que escribir la dirección a mano.
+            // el punto de venta en el mapa, tiene que escribir la dirección a mano.
             t.HasCheckConstraint(
                 "ck_pois_place_id_or_address",
                 "place_id IS NOT NULL OR full_address IS NOT NULL");

@@ -249,9 +249,11 @@ usarlo y adaptarlo sin destruir el original.
 
 **Trazabilidad**:
 
+- [CU-05](/docs/especificacion-funcional.md#cu-05-borrado-de-cuenta) Borrado de cuenta.
+- [CU-07](/docs/especificacion-funcional.md#cu-07-creación-de-un-plano) Creación de un plano.
 - [CU-08](/docs/especificacion-funcional.md#cu-08-edición-de-un-plano-propio) Edición de un plano propio.
-- [CU-10](/docs/especificacion-funcional.md#cu-10-vinculación-de-un-plano-a-un-poi) Vinculación de un plano a un POI.
 - [CU-11](/docs/especificacion-funcional.md#cu-11-publicación-de-un-plano) Publicación de un plano.
+- [CU-15](/docs/especificacion-funcional.md#cu-15-acceso-y-visualización-de-un-plano) Acceso y visualización de un plano.
 
 ### 30.2 Ciclo de vida de un plano
 
@@ -275,7 +277,6 @@ usarlo y adaptarlo sin destruir el original.
 **Trazabilidad**:
 
 - [CU-07](/docs/especificacion-funcional.md#cu-07-creación-de-un-plano) Creación de un plano.
-- [CU-11](/docs/especificacion-funcional.md#cu-11-publicación-de-un-plano) Publicación de un plano.
 - [CU-16](/docs/especificacion-funcional.md#cu-16-listado-de-planos-de-un-poi) Listado de planos de un POI.
 
 ### 30.3 Purga de borradores
@@ -288,7 +289,7 @@ usarlo y adaptarlo sin destruir el original.
 **Condiciones de validación**:
 
 1. El plano tiene `is_active` = FALSE.
-2. Su `creation_date` más un día es anterior al instante actual.
+2. Su `creation_date` es anterior a `now() - INTERVAL '1 day'`.
 
 **Acciones del sistema (salidas)**:
 
@@ -496,6 +497,7 @@ creó, y el usuario tiene derecho a que sus datos personales desaparezcan.
 **Trazabilidad**:
 
 - CU-05 Borrado de cuenta.
+- CU-17 Upvote y retirada de upvote, que la cita en su post-condición sobre el efecto del borrado de cuenta en los recuentos.
 
 ### 70.3 Desactivación de una lista de la compra
 
@@ -575,7 +577,6 @@ periódico las elimina físicamente.
 **Trazabilidad**:
 
 - [CU-13](/docs/especificacion-funcional.md#cu-13-borrado-de-un-plano-de-tu-biblioteca) Borrado de un plano de [Tu Biblioteca].
-- [CU-05](/docs/especificacion-funcional.md#cu-05-borrado-de-cuenta) Borrado de cuenta, que aplica el mismo criterio a través de [RN-70.2](#702-borrado-de-cuenta).
 
 ## RN-SEG
 
