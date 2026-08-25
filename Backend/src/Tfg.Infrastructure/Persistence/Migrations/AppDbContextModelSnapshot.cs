@@ -133,6 +133,276 @@ namespace Tfg.Infrastructure.Persistence.Migrations
                     b.ToTable("product_attributes", (string)null);
                 });
 
+            modelBuilder.Entity("Tfg.Domain.Layouts.Layout", b =>
+                {
+                    b.Property<int>("LayoutId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("layout_id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("LayoutId"));
+
+                    b.Property<DateTimeOffset>("CreationDate")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("creation_date");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("description");
+
+                    b.Property<int?>("ForkedFromLayoutId")
+                        .HasColumnType("integer")
+                        .HasColumnName("forked_from_layout_id");
+
+                    b.Property<short>("GridCols")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("smallint")
+                        .HasDefaultValue((short)12)
+                        .HasColumnName("grid_cols");
+
+                    b.Property<short>("GridRows")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("smallint")
+                        .HasDefaultValue((short)12)
+                        .HasColumnName("grid_rows");
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_active");
+
+                    b.Property<bool>("IsPublished")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("is_published");
+
+                    b.Property<string>("LayoutJson")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("layout")
+                        .HasDefaultValueSql("'[]'::jsonb");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasDefaultValue("Plano sin título")
+                        .HasColumnName("name");
+
+                    b.Property<int?>("OwnerId")
+                        .HasColumnType("integer")
+                        .HasColumnName("owner_id");
+
+                    b.Property<DateTimeOffset>("UpdateDate")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("update_date");
+
+                    b.HasKey("LayoutId")
+                        .HasName("pk_layouts");
+
+                    b.HasIndex("CreationDate")
+                        .HasDatabaseName("ix_layouts_creation_date_inactive")
+                        .HasFilter("NOT is_active");
+
+                    b.HasIndex("ForkedFromLayoutId")
+                        .HasDatabaseName("ix_layouts_forked_from_layout_id");
+
+                    b.HasIndex("OwnerId")
+                        .HasDatabaseName("ix_layouts_owner_id");
+
+                    b.ToTable("layouts", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_layouts_grid_cols_positive", "grid_cols > 0");
+
+                            t.HasCheckConstraint("ck_layouts_grid_rows_positive", "grid_rows > 0");
+                        });
+                });
+
+            modelBuilder.Entity("Tfg.Domain.Layouts.PoiLayout", b =>
+                {
+                    b.Property<int>("PoiLayoutId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("poi_layout_id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("PoiLayoutId"));
+
+                    b.Property<int>("LayoutId")
+                        .HasColumnType("integer")
+                        .HasColumnName("layout_id");
+
+                    b.Property<DateTimeOffset>("LinkedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("linked_at");
+
+                    b.Property<int>("NumUpvotes")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0)
+                        .HasColumnName("num_upvotes");
+
+                    b.Property<int>("PoiId")
+                        .HasColumnType("integer")
+                        .HasColumnName("poi_id");
+
+                    b.HasKey("PoiLayoutId")
+                        .HasName("pk_poi_layouts");
+
+                    b.HasIndex("LayoutId", "PoiId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_poi_layouts_layout_id_poi_id");
+
+                    b.HasIndex("PoiId", "NumUpvotes")
+                        .IsDescending(false, true)
+                        .HasDatabaseName("ix_poi_layouts_poi_id_num_upvotes");
+
+                    b.ToTable("poi_layouts", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_poi_layouts_num_upvotes_non_negative", "num_upvotes >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("Tfg.Domain.Layouts.Upvote", b =>
+                {
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer")
+                        .HasColumnName("user_id");
+
+                    b.Property<int>("PoiLayoutId")
+                        .HasColumnType("integer")
+                        .HasColumnName("poi_layout_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.HasKey("UserId", "PoiLayoutId")
+                        .HasName("pk_upvotes");
+
+                    b.HasIndex("PoiLayoutId")
+                        .HasDatabaseName("ix_upvotes_poi_layout_id");
+
+                    b.ToTable("upvotes", (string)null);
+                });
+
+            modelBuilder.Entity("Tfg.Domain.Layouts.UserLayout", b =>
+                {
+                    b.Property<int>("UserId")
+                        .HasColumnType("integer")
+                        .HasColumnName("user_id");
+
+                    b.Property<int>("LayoutId")
+                        .HasColumnType("integer")
+                        .HasColumnName("layout_id");
+
+                    b.Property<DateTimeOffset>("SavedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("saved_at");
+
+                    b.HasKey("UserId", "LayoutId")
+                        .HasName("pk_user_layouts");
+
+                    b.HasIndex("LayoutId")
+                        .HasDatabaseName("ix_user_layouts_layout_id");
+
+                    b.ToTable("user_layouts", (string)null);
+                });
+
+            modelBuilder.Entity("Tfg.Domain.PointsOfSale.Poi", b =>
+                {
+                    b.Property<int>("PoiId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("poi_id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("PoiId"));
+
+                    b.Property<string>("Apartment")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("apartment");
+
+                    b.Property<string>("CityLocality")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("city_locality");
+
+                    b.Property<string>("DisplayName")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("display_name");
+
+                    b.Property<string>("FullAddress")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("full_address");
+
+                    b.Property<double?>("Latitude")
+                        .HasColumnType("double precision")
+                        .HasColumnName("latitude");
+
+                    b.Property<double?>("Longitude")
+                        .HasColumnType("double precision")
+                        .HasColumnName("longitude");
+
+                    b.Property<string>("PlaceId")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("place_id");
+
+                    b.Property<string>("PostalCode")
+                        .HasMaxLength(5)
+                        .HasColumnType("character(5)")
+                        .HasColumnName("postal_code")
+                        .IsFixedLength();
+
+                    b.Property<int?>("SiteId")
+                        .HasColumnType("integer")
+                        .HasColumnName("site_id");
+
+                    b.Property<string>("StateProvince")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("state_province");
+
+                    b.Property<string>("StreetName")
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("street_name");
+
+                    b.Property<string>("StreetNumber")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("street_number");
+
+                    b.HasKey("PoiId")
+                        .HasName("pk_pois");
+
+                    b.HasIndex("PlaceId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_pois_place_id");
+
+                    b.HasIndex("SiteId")
+                        .HasDatabaseName("ix_pois_site_id");
+
+                    b.ToTable("pois", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_pois_coordinates_complete", "(latitude IS NULL) = (longitude IS NULL)");
+
+                            t.HasCheckConstraint("ck_pois_latitude_range", "latitude IS NULL OR (latitude BETWEEN -90 AND 90)");
+
+                            t.HasCheckConstraint("ck_pois_longitude_range", "longitude IS NULL OR (longitude BETWEEN -180 AND 180)");
+
+                            t.HasCheckConstraint("ck_pois_place_id_or_address", "place_id IS NOT NULL OR full_address IS NOT NULL");
+                        });
+                });
+
             modelBuilder.Entity("Tfg.Domain.PointsOfSale.Site", b =>
                 {
                     b.Property<int>("SiteId")
@@ -562,6 +832,81 @@ namespace Tfg.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_catalog_term_synonyms_catalog_terms_term_id");
+                });
+
+            modelBuilder.Entity("Tfg.Domain.Layouts.Layout", b =>
+                {
+                    b.HasOne("Tfg.Domain.Layouts.Layout", null)
+                        .WithMany()
+                        .HasForeignKey("ForkedFromLayoutId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_layouts_layouts_forked_from_layout_id");
+
+                    b.HasOne("Tfg.Domain.Users.User", null)
+                        .WithMany()
+                        .HasForeignKey("OwnerId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_layouts_users_owner_id");
+                });
+
+            modelBuilder.Entity("Tfg.Domain.Layouts.PoiLayout", b =>
+                {
+                    b.HasOne("Tfg.Domain.Layouts.Layout", null)
+                        .WithMany()
+                        .HasForeignKey("LayoutId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_poi_layouts_layouts_layout_id");
+
+                    b.HasOne("Tfg.Domain.PointsOfSale.Poi", null)
+                        .WithMany()
+                        .HasForeignKey("PoiId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_poi_layouts_pois_poi_id");
+                });
+
+            modelBuilder.Entity("Tfg.Domain.Layouts.Upvote", b =>
+                {
+                    b.HasOne("Tfg.Domain.Layouts.PoiLayout", null)
+                        .WithMany()
+                        .HasForeignKey("PoiLayoutId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_upvotes_poi_layouts_poi_layout_id");
+
+                    b.HasOne("Tfg.Domain.Users.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_upvotes_users_user_id");
+                });
+
+            modelBuilder.Entity("Tfg.Domain.Layouts.UserLayout", b =>
+                {
+                    b.HasOne("Tfg.Domain.Layouts.Layout", null)
+                        .WithMany()
+                        .HasForeignKey("LayoutId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_user_layouts_layouts_layout_id");
+
+                    b.HasOne("Tfg.Domain.Users.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_user_layouts_users_user_id");
+                });
+
+            modelBuilder.Entity("Tfg.Domain.PointsOfSale.Poi", b =>
+                {
+                    b.HasOne("Tfg.Domain.PointsOfSale.Site", null)
+                        .WithMany()
+                        .HasForeignKey("SiteId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("fk_pois_sites_site_id");
                 });
 
             modelBuilder.Entity("Tfg.Domain.PointsOfSale.UserSite", b =>
