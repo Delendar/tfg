@@ -130,7 +130,7 @@ Datos salientes: void.
 
 ## Planos de distribución
 
-tabla [layouts], [plans] o nombre similar...
+tabla [layouts]
 
 Datos a guardar sobre el plano:
 
@@ -142,6 +142,7 @@ Datos a guardar sobre el plano:
 | `creation_date`     | timestamp +TZ |               | NOT NULL    |
 | `update_date`       | timestamp +TZ |               |             |
 | `is_active`         | bool          |               | NOT NULL    |
+| `is_draft`          | bool          |               | NOT NULL    |
 
 1. `layout_id`. Tipo de dato: serial. Identificador numérico. (PK)
 2. `owner_id` Tipo de dato: int. Propietario. Usuario creador del plano y el único que puede modificarlo. FK a [users](#usuario) con `ON DELETE SET NULL`. Admite NULL porque al borrarse una cuenta el plano se anonimiza en vez de eliminarse: otros usuarios pueden tenerlo importado en su biblioteca y perderían el plano. Un plano con `owner_id` NULL no lo puede modificar nadie. Ver [RN-70.2](/docs/logica-de-negocio.md#rn-70-retención-y-borrado-de-datos).
@@ -149,6 +150,7 @@ Datos a guardar sobre el plano:
 4. `creation_date`. Tipo de dato: timestamp with time zone. Fecha de creación. Creación de la entrada en la base de datos con la que poder liberar espacio en caso de que sea un plano inactivo (`is_active`=FALSE) y la fecha de creación sea de hace más de un día.
 5. `update_date`. Tipo de dato: timestamp with time zone. Fecha de la última actualización.
 6. `is_active`. Tipo de dato: bool. Con la dinámica "ID First" a la hora de crear un plano y permitir el autoguardado es un BOOL que sirve para indicar si el plano ha llegado a ser un plano para ser guardado o si se borrará en caso de no ser guardado.
+7. `is_draft`. Tipo de dato: bool. Default a false. Servirá para indicar si un layout todavía está en proceso de creación por el usuario. Hasta que el usuario no indique explicitamente mediante la interfaz que no es un draft (esta terminado) no será accesible para otros usuarios, previene que aparezcan layouts sin terminar.
 
 Más allá de las funciones básicas CRUD, se especifican otras queries útiles:
 Query 1 - Recuperar todos los planos pertenecientes a un usuario.
@@ -156,7 +158,7 @@ Query 2 - Recuperar todos los planos inactivos y con fecha de creación más ant
 
 ## Guardados
 
-tabla [user_layouts], [plan_user], [saved_layouts] o nombre similar descriptivo
+tabla [user_layouts]
 
 Es la tabla que guardará las referencias de los planos que un usuario guarda en su cuenta, sean sus planos o otros planos de terceros que ha importado para tener a mano. Esta tabla se usará principalmente para el cargado de datos de un usuario y muestra de los planos, es decir, generalmente se usará para sacar todos los id's de los planos que ha guardado un usuario para después ser consultados.
 
@@ -170,16 +172,18 @@ Query 1 - Recuperar todos los planos guardados en el perfil de un usuario. (Úti
 
 ## Point of Interest Layouts
 
-tabla [poi_layout], [shop_layout], [shop_plan] o nombre similar descriptivo
+Se usa POI (point of interest) para referirse a los lugares asignados que pueden tener relacionados un layout. Sinonimos: Point of Sale, Point of Interest, PoS, salepoint, place.
+
+tabla [place_layouts] siguiento la denominación `Place ID` de la api de Google Maps
 
 Esta tabla servirá para guardar las relaciones que existen entre puntos de venta identificados en Google Maps, ya sea por su identificador correspondiente o por una dirección física.
 
 Datos a guardar:
 
-1. `poi_layout_id`. Tipo de dato: serial. Principalmente para su uso en la verifiación de si un plano ha sido ya votado o no por un usuario.
+1. `place_layout_id`. Tipo de dato: serial. Principalmente para su uso en la verifiación de si un plano ha sido ya votado o no por un usuario.
 2. `layout_id`. Tipo de dato: int. Identificador de plano (id única, FK a [layout](#planos-de-distribución))
 3. `place_id`. Tipo de dato: varchar(100). Punto de venta relacionado al plano. Hace referencia al identificador único de un punto de interés definido por la API de Google Maps conocido como `Place ID`, que es una cadena alfanumérica. (nullable para los casos que sea un punto de interés no registrado por los servidores de Google Maps).
-4. `poi_address`. Tipo de dato: varchar(200). Para guardar la dirección del punto de venta en caso de que el punto de venta no esté registrado en Google Maps. Este dato no podrá ser nulo por las siguientes razones:
+4. `place_address`. Tipo de dato: varchar(200). Para guardar la dirección del punto de venta en caso de que el punto de venta no esté registrado en Google Maps. Este dato no podrá ser nulo por las siguientes razones:
    1. Si el usuario indica un POI (punto de interés de Google Maps): mediante la API será posible obtener la dirección física del punto de venta.
    2. Si el usuario NO indica un POI: el usuario ser verá obligado a propocionar la dirección física del punto de venta al que hace referencia este plano de distribución.
 5. `num_upvotes`. Tipo de dato: smallint(int2). Número de upvotes otorgados por los usuarios para ofrecer una forma rápida y visual de los planos mejor valorados.
@@ -191,7 +195,7 @@ Por decisiones de velocidad para consultar se crearan indexados a los siguientes
 Queries útiles más allá de los básicos CRUD:
 Query 1 - Recuperar todos los planos de un POI. (Útil para que un usuario pueda recuperar todos los posibles Layouts guardados que pueda tener el sistema sobre un POI)
 Datos entrantes: `PlaceID` | Localización del punto de venta
-Datos salientes: lista de items con su `layout_id`, `poi_address` y `num_upvotes`.
+Datos salientes: lista de items con su `layout_id`, `place_address` y `num_upvotes`.
 
 ## Upvotes
 
@@ -199,16 +203,16 @@ Tabla [upvotes] de principal uso lectura ya que es más probable que no se reali
 
 Datos a guardar:
 
-1. `poi_layout_id`. Tipo de dato: int. PK. FK a [poi_layouts](#point-of-interest-layouts) Identificador que relacciona un layout con su POI.
+1. `place_layout_id`. Tipo de dato: int. PK. FK a [place_layouts](#point-of-interest-layouts) Identificador que relacciona un layout con su POI.
 2. `user_id`. Tipo de dato: int. PK. FK a [`users`](#usuario) con `ON DELETE CASCADE`. Identificador que indica qué usuario ya ha hecho upvote. A diferencia de las listas y los planos, el upvote se elimina con la cuenta: es una opinión atribuida a una persona, no un dato agregado que se pueda conservar sin autor. La valoración del par plano-POI baja en consecuencia. Ver [RN-70.2](/docs/logica-de-negocio.md#rn-70-retención-y-borrado-de-datos).
 
 Queries útiles más allá de los básicos CRUD:
-Query 1 - Mirar si existe una entrada para un `user_id` y `poi_layout_id`.
-Datos entrantes: `user_id` & `poi_layout_id`
+Query 1 - Mirar si existe una entrada para un `user_id` y `place_layout_id`.
+Datos entrantes: `user_id` & `place_layout_id`
 Datos salientes: `user_id` | void
-Query 2 - Recuperar todos los `poi_layout_id` a los que un usuario le ha dado upvote.
+Query 2 - Recuperar todos los `place_layout_id` a los que un usuario le ha dado upvote.
 Datos entrantes: `user_id`
-Datos salientes: lista de `poi_layout_id`
+Datos salientes: lista de `place_layout_id`
 
 ## Sistema de recomendación por co-ocurrencia
 
