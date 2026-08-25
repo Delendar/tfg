@@ -148,8 +148,12 @@ establecimiento.
 `Subida al repositorio de un plano creado por el usuario`: permitir al usuario la subida al sistema un plano creado por el para que sea accesible por otros usuarios.
   Será necesaria la vinculación de ese plano con una ubicación real, sea preferiblemente de un punto de venta existente o coordenadas en su defecto (Google Maps). Ver [`Vincular plano`]
 `Vincular plano`: permitir al usuario vincular un plano creado con una ubicación que haga referncia a un punto de venta o coordenadas.
-`Borrado de un plano`: borrar un plano de la biblioteca de planos del usuario.
-  PENDIENTE: GESTION DE UN PLANO BORRADO POR EL USUARIO - SE ELIMINA DEL SISTEMA?
+`Borrado de un plano`: borrar un plano de la biblioteca de planos del usuario. Siempre se elimina
+  la referencia del usuario al plano. El plano en sí solo se elimina del sistema si quien lo borra
+  es su autor, el plano no está publicado y ningún otro usuario lo tiene en su biblioteca; si está
+  publicado, sobrevive, porque otros usuarios pueden tenerlo importado o llegar a él desde la ficha
+  de un punto de venta. Ver
+  [RN-70.5](/docs/logica-de-negocio.md#705-borrado-de-un-plano-de-la-biblioteca).
 `Acceso a planos disponibles subidos por otros usuarios`: permitir al usuario, mediante una interfaz, ver los planos accesibles ofrecidos por el sistema y subidos por usuarios del mismo.
 `Interfaz importar nuevo plano`: permitir al usuario importar a su biblioteca personal un plano subido por otro usuario.
 
@@ -350,6 +354,12 @@ Un ejemplo de un mapa sería:
   "products":["carne", "pollo"]
 }]
 ```
+
+Las dimensiones de la cuadrícula —número de columnas y de filas— **no forman parte de este JSON**.
+Van en columnas propias de la tabla `layouts`, porque son metadatos del lienzo y no elementos del
+plano, y porque deducirlas del `max(posx + width)` del contenido borraría las franjas vacías que el
+autor haya dejado a propósito a la derecha o abajo. Ver
+[arquitectura-de-datos.md](/docs/arquitectura-de-datos.md#planos-de-distribución).
 
 #### Validación de la estructura de datos DTO {#planos-validacion}
 
