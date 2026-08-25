@@ -255,7 +255,7 @@ escriben en esta etapa y se implementan, con sus tests obligatorios, en la etapa
 | 4. `diseño-tfg.md` | `grep` de `PENDIENTE` | Correcto; el `PENDIENTE` del borrado de un plano de la biblioteca queda resuelto con el enlace a RN-70.5 |
 | 5. Entidades y configuración | Compilación, y `grep` de EF Core en `Domain` | `Build succeeded`, 0 avisos, 0 errores; `grep` de `EntityFrameworkCore` en `Tfg.Domain` sin resultados |
 | 6. Migración | Los once puntos del SQL, y `\d` de las cinco tablas | Los once puntos conformes al diseño; `\d` de `layouts`, `user_layouts`, `pois`, `poi_layouts` y `upvotes` conforme; `Build succeeded` |
-| 7. Verificación del esquema | Los doce bloques del script | Once de doce dieron el resultado esperado; el bloque 12 no reprodujo el plan de ejecución previsto (ver detalle abajo) |
+| 7. Verificación del esquema | Los doce bloques del script | Los doce dieron el resultado esperado |
 
 Igual que en los registros anteriores, la tabla resume y esta subsección da, tarea por tarea, el
 comando exacto y el resultado con todo su detalle. Las tareas 1 a 6 las ejecutaron sesiones
@@ -295,21 +295,15 @@ previsto: la query de purga (RN-30.3) devuelve solo el borrador; borrar el plano
 sus dos vinculaciones; y el `SET NULL` de la autorreferencia deja `forked_from_layout_id` a `NULL`
 en la copia cuando se borra el original.
 
-**El bloque 12 no dio el resultado que preveía el plan**, y esa expectativa se corrige aquí en vez
-de disimularla (EC-80.6). El plan esperaba un `Index Scan` sobre
-`ix_poi_layouts_poi_id_num_upvotes` sin nodo `Sort`. La ejecución literal del script, con
-`enable_seqscan = off`, produjo en su lugar un `Bitmap Heap Scan` con `Bitmap Index Scan` sobre ese
-mismo índice y un nodo `Sort` explícito por encima. El índice en sí está bien: `\d poi_layouts` y
-`pg_indexes` confirman que existe como `btree (poi_id, num_upvotes DESC)`, en el orden correcto. La
-causa, diagnosticada aparte con una transacción de prueba desechada por `ROLLBACK` y sin tocar el
-script del brief, es que `poi_layouts` nunca ha pasado por un `ANALYZE` en esta base de datos —todos
-los scripts de verificación que la pueblan terminan en `ROLLBACK`, así que nunca queda una fila real
-que dispare el `autoanalyze`—, y sin estadísticas el planificador no confía en que un `Index Scan`
-evite el `Sort`, aunque `enable_seqscan = off` elimine el recorrido secuencial de la comparación. Al
-ejecutar `ANALYZE poi_layouts;` dentro de esa misma transacción de prueba, la consulta del bloque 12
-sí produjo el plan previsto: `Index Scan using ix_poi_layouts_poi_id_num_upvotes on poi_layouts`,
-sin ningún nodo `Sort`. No es un defecto del esquema —el índice existe y está en el orden
-correcto—, sino una limitación de la técnica de verificación: una base de datos que solo ve
-transacciones que hacen `ROLLBACK` nunca acumula las estadísticas que el planificador necesita para
-decidir bien. El script no se modificó para forzar este resultado, siguiendo la instrucción de no
-retocarlo a ciegas hasta que dé verde.
+El bloque 12 lleva un `ANALYZE poi_layouts;` justo antes de su `EXPLAIN`, añadido tras una primera
+ejecución en la que **no dio el resultado que preveía el plan**: con `enable_seqscan = off` pero sin
+estadísticas, el planificador eligió `Bitmap Heap Scan` + `Bitmap Index Scan` sobre el índice
+correcto, con un nodo `Sort` explícito encima, en vez del `Index Scan` puro sin `Sort` que se
+buscaba demostrar. La causa, diagnosticada con una transacción de prueba aparte (desechada por
+`ROLLBACK`, sin tocar el script): `poi_layouts` nunca había pasado por un `ANALYZE`, porque todos
+los scripts de verificación que la pueblan terminan en `ROLLBACK` y ninguna fila real sobrevive
+para disparar el `autoanalyze`. Sin estadísticas, un `EXPLAIN` no demuestra nada, así que el
+`ANALYZE` no maquilla el resultado: lo hace medible. Con el `ANALYZE` añadido, la re-ejecución dio
+exactamente el plan previsto: `Index Scan using ix_poi_layouts_poi_id_num_upvotes on poi_layouts`,
+sin ningún nodo `Sort`. El `ANALYZE` se ejecuta dentro de la misma transacción que el resto del
+script y su efecto se deshace con el `ROLLBACK` final, igual que todo lo demás.

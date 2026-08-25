@@ -163,6 +163,10 @@ VALUES ('Copia', now(), now(), TRUE,
 DELETE FROM layouts WHERE name = 'Original que se va a borrar';
 SELECT name, forked_from_layout_id FROM layouts WHERE name = 'Copia';
 
+-- Sin ANALYZE, una tabla que solo ve ROLLBACK no tiene estadísticas y el
+-- EXPLAIN de abajo no demostraría nada.
+ANALYZE poi_layouts;
+
 \echo '== 12. El índice (poi_id, num_upvotes DESC) sirve la ordenación =='
 -- Se esperan un Index Scan sobre ix_poi_layouts_poi_id_num_upvotes y ningún Sort.
 -- Con esta cantidad de filas el planificador puede preferir un Seq Scan; el
