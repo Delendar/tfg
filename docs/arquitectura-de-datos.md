@@ -132,62 +132,229 @@ Datos salientes: void.
 
 tabla [layouts]
 
-Datos a guardar sobre el plano:
+El plano de distribución de un punto de venta. El contenido del plano es el JSON descrito en
+[Estructura de datos del plano en formato de texto](#estructura-de-datos-del-plano-en-formato-de-texto);
+esta tabla guarda ese JSON y los metadatos que no caben dentro de él. Ver
+[RN-30.1](/docs/logica-de-negocio.md#301-propiedad-y-edición-de-un-plano),
+[RN-30.2](/docs/logica-de-negocio.md#302-ciclo-de-vida-de-un-plano),
+[RN-30.3](/docs/logica-de-negocio.md#303-purga-de-borradores),
+[RN-30.4](/docs/logica-de-negocio.md#304-fork-de-un-plano-ajeno) y
+[RN-30.5](/docs/logica-de-negocio.md#305-requisito-de-publicación).
 
-| Nombre de atributo  | Tipo de dato  | Tipo de clave | Constraints |
-| ------------------- | ------------- | ------------- | ----------- |
-| `layout_id`         | SERIAL        | Primary Key   |             |
-| `owner_id`          | integer       | FK users table| NULL        |
-| `layout`            | JSONB         |               |             |
-| `creation_date`     | timestamp +TZ |               | NOT NULL    |
-| `update_date`       | timestamp +TZ |               |             |
-| `is_active`         | bool          |               | NOT NULL    |
-| `is_draft`          | bool          |               | NOT NULL    |
+| Nombre de atributo      | Tipo de dato  | Tipo de clave    | Constraints                            |
+| ----------------------- | ------------- | ---------------- | -------------------------------------- |
+| `layout_id`             | SERIAL        | Primary Key      |                                        |
+| `owner_id`              | integer       | FK users table   | NULL, ON DELETE SET NULL               |
+| `name`                  | varchar(100)  |                  | NOT NULL, DEFAULT `'Plano sin título'` |
+| `description`           | varchar(500)  |                  | NULL                                   |
+| `layout`                | JSONB         |                  | NOT NULL, DEFAULT `'[]'::jsonb`        |
+| `grid_cols`             | smallint      |                  | NOT NULL, DEFAULT 12, CHECK > 0        |
+| `grid_rows`             | smallint      |                  | NOT NULL, DEFAULT 12, CHECK > 0        |
+| `creation_date`         | timestamp +TZ |                  | NOT NULL                               |
+| `update_date`           | timestamp +TZ |                  | NOT NULL                               |
+| `is_active`             | bool          |                  | NOT NULL, DEFAULT FALSE                |
+| `is_published`          | bool          |                  | NOT NULL, DEFAULT FALSE                |
+| `forked_from_layout_id` | integer       | FK layouts table | NULL, ON DELETE SET NULL               |
 
-1. `layout_id`. Tipo de dato: serial. Identificador numérico. (PK)
-2. `owner_id` Tipo de dato: int. Propietario. Usuario creador del plano y el único que puede modificarlo. FK a [users](#usuario) con `ON DELETE SET NULL`. Admite NULL porque al borrarse una cuenta el plano se anonimiza en vez de eliminarse: otros usuarios pueden tenerlo importado en su biblioteca y perderían el plano. Un plano con `owner_id` NULL no lo puede modificar nadie. Ver [RN-70.2](/docs/logica-de-negocio.md#rn-70-retención-y-borrado-de-datos).
-3. `layout`. Tipo de dato: JSONB. El propio plano en formato de texto almacenado en binario. Este tipo de dato permite un almacenamiento más eficiente en disco, mayor velocidad a la hora de recuperarlo de base de datos y a futuro permite la indexación de campos dentro del mismo JSON si fuera necesario.
-4. `creation_date`. Tipo de dato: timestamp with time zone. Fecha de creación. Creación de la entrada en la base de datos con la que poder liberar espacio en caso de que sea un plano inactivo (`is_active`=FALSE) y la fecha de creación sea de hace más de un día.
-5. `update_date`. Tipo de dato: timestamp with time zone. Fecha de la última actualización.
-6. `is_active`. Tipo de dato: bool. Con la dinámica "ID First" a la hora de crear un plano y permitir el autoguardado es un BOOL que sirve para indicar si el plano ha llegado a ser un plano para ser guardado o si se borrará en caso de no ser guardado.
-7. `is_draft`. Tipo de dato: bool. Default a false. Servirá para indicar si un layout todavía está en proceso de creación por el usuario. Hasta que el usuario no indique explicitamente mediante la interfaz que no es un draft (esta terminado) no será accesible para otros usuarios, previene que aparezcan layouts sin terminar.
+1. `layout_id`. Tipo de dato: serial. PK. Identificador numérico.
+2. `owner_id`. Tipo de dato: int. FK a [users](#usuario) con `ON DELETE SET NULL`. Propietario:
+   usuario creador del plano y el único que puede modificarlo, vincularlo o publicarlo
+   ([RN-30.1](/docs/logica-de-negocio.md#301-propiedad-y-edición-de-un-plano)). Admite NULL porque
+   al borrarse una cuenta el plano se anonimiza en vez de eliminarse: otros usuarios pueden tenerlo
+   importado en su biblioteca y lo perderían. Un plano con `owner_id` NULL no lo puede modificar
+   nadie. Ver [RN-70.2](/docs/logica-de-negocio.md#702-borrado-de-cuenta).
+3. `name`. Tipo de dato: varchar(100). NOT NULL, con valor por defecto `'Plano sin título'` porque
+   el patrón «ID First» crea la fila antes de que el usuario haya escrito nada. Sin nombre, [Tu
+   Biblioteca] y el listado de planos de un POI muestran filas indistinguibles entre sí.
+4. `description`. Tipo de dato: varchar(500). NULLABLE. Texto libre del autor.
+   [RN-70.1](/docs/logica-de-negocio.md#701-anonimización-como-mínimo-exigible) obliga a vaciarlo al
+   anonimizar la cuenta: no basta con poner `owner_id` a NULL, porque un campo de texto libre puede
+   contener datos personales.
+5. `layout`. Tipo de dato: JSONB. NOT NULL, DEFAULT `'[]'::jsonb`. El propio plano en formato de
+   texto almacenado en binario. JSONB permite un almacenamiento más eficiente en disco, mayor
+   velocidad de recuperación y, a futuro, la indexación de campos dentro del propio JSON. Es NOT
+   NULL con valor por defecto por la misma razón que `name`: la fila del ID First se crea con el
+   plano vacío, y `'[]'` es un plano vacío válido mientras que NULL no es nada.
+6. `grid_cols`. Tipo de dato: smallint. NOT NULL, DEFAULT 12, CHECK > 0. Número de columnas de la
+   cuadrícula.
+7. `grid_rows`. Tipo de dato: smallint. NOT NULL, DEFAULT 12, CHECK > 0. Número de filas de la
+   cuadrícula. Las dimensiones van en columnas propias y no dentro del JSON porque son metadatos del
+   lienzo, no elementos del plano, y porque deducirlas del `max(posx + width)` del contenido borra
+   las franjas vacías que el autor haya dejado a propósito a la derecha o abajo. El 12 por defecto
+   es el número de columnas por defecto de Gridstack.
+8. `creation_date`. Tipo de dato: timestamp with time zone. NOT NULL. Fecha de creación de la fila,
+   y la que usa la purga de
+   [RN-30.3](/docs/logica-de-negocio.md#303-purga-de-borradores).
+9. `update_date`. Tipo de dato: timestamp with time zone. NOT NULL. Fecha de la última
+   actualización. Ordena [Tu Biblioteca] por lo más recientemente tocado.
+10. `is_active`. Tipo de dato: bool. NOT NULL, DEFAULT FALSE. Distingue el borrador purgable del
+    plano guardado. Con la dinámica «ID First» la fila nace en FALSE y el botón de guardar la pone
+    en TRUE; si nunca se pulsa, la purga se la lleva.
+11. `is_published`. Tipo de dato: bool. NOT NULL, DEFAULT FALSE. Distingue el plano privado del
+    visible para terceros. Solo pasa a TRUE si el plano tiene al menos un POI vinculado
+    ([RN-30.5](/docs/logica-de-negocio.md#305-requisito-de-publicación)). Sustituye al antiguo
+    `is_draft`, que se elimina: «sin terminar» y «no publicado» resultaron ser lo mismo en cuanto se
+    definió qué hace visible un plano, y de las cuatro combinaciones de los dos booleanos solo tres
+    significaban algo.
+12. `forked_from_layout_id`. Tipo de dato: int. FK a [layouts](#planos-de-distribución) con
+    `ON DELETE SET NULL`. NULLABLE. Autorreferencia que registra de qué plano se copió este, cuando
+    nace de la edición de un plano ajeno
+    ([RN-30.4](/docs/logica-de-negocio.md#304-fork-de-un-plano-ajeno)). `SET NULL` porque borrar el
+    plano original no debe impedirse ni arrastrar a sus copias, que son planos independientes con su
+    propio autor.
 
-Más allá de las funciones básicas CRUD, se especifican otras queries útiles:
-Query 1 - Recuperar todos los planos pertenecientes a un usuario.
-Query 2 - Recuperar todos los planos inactivos y con fecha de creación más antigua de un día (`is_active`=FALSE & `creation_date`+1DAY<Now())
+`is_active` e `is_published` son dos ejes independientes, cada uno con una sola responsabilidad. Un
+plano puede estar guardado y privado, guardado y publicado, o ser un borrador; lo que no puede es
+estar publicado sin estar guardado, porque publicar es una acción del usuario sobre un plano que ya
+existe.
+
+Por razones de velocidad de respuesta se crean índices para lo siguiente:
+
+- `owner_id`, para «todos los planos de los que soy propietario».
+- Índice **parcial** sobre `creation_date` con filtro `WHERE NOT is_active`. Es exactamente la fila
+  que busca la purga de [RN-30.3](/docs/logica-de-negocio.md#303-purga-de-borradores), y al ser
+  parcial deja fuera del índice todos los planos vivos, que son la inmensa mayoría.
+
+[RN-30.5](/docs/logica-de-negocio.md#305-requisito-de-publicación) —publicar exige al menos un POI
+vinculado— **no puede ser un CHECK**, porque cruza dos tablas. Se valida en `Tfg.Application` antes
+del `UPDATE`.
+
+Queries útiles más allá de los básicos CRUD:
+Query 1 - Recuperar los planos de los que un usuario es propietario.
+Datos entrantes: `user_id`
+Datos salientes: lista de `layout_id` & `name` & `update_date` & `is_published`
+Query 2 - Purga de borradores. Elimina las filas con `is_active` = FALSE y `creation_date` + 1 día
+anterior al instante actual. Borrado físico; el `CASCADE` de
+[user_layouts](#guardados) arrastra la referencia del propietario. Ver
+[RN-30.3](/docs/logica-de-negocio.md#303-purga-de-borradores).
+Datos entrantes: void
+Datos salientes: void
 
 ## Guardados
 
 tabla [user_layouts]
 
-Es la tabla que guardará las referencias de los planos que un usuario guarda en su cuenta, sean sus planos o otros planos de terceros que ha importado para tener a mano. Esta tabla se usará principalmente para el cargado de datos de un usuario y muestra de los planos, es decir, generalmente se usará para sacar todos los id's de los planos que ha guardado un usuario para después ser consultados.
+Guarda las referencias de los planos que un usuario tiene en [Tu Biblioteca], sean propios o
+importados de terceros. Se usa sobre todo para listar los planos de un usuario y después
+consultarlos.
 
-Datos a guardar:
+| Nombre de atributo | Tipo de dato  | Tipo de clave                 | Constraints                 |
+| ------------------ | ------------- | ----------------------------- | --------------------------- |
+| `user_id`          | integer       | Primary Key, FK users table   | NOT NULL, ON DELETE CASCADE |
+| `layout_id`        | integer       | Primary Key, FK layouts table | NOT NULL, ON DELETE CASCADE |
+| `saved_at`         | timestamp +TZ |                               | NOT NULL                    |
 
-1. `user_id`. Tipo de dato: int. Usuario, (id única, PK, FK a [user](#usuario))
-2. `layout_id`. Tipo de dato: int. Plano, (id única, PK, FK a [layout](#planos-de-distribución))
+1. `user_id`. Tipo de dato: int. PK. FK a [users](#usuario) con `ON DELETE CASCADE`. El `CASCADE`
+   es lo que cumple [RN-70.2](/docs/logica-de-negocio.md#702-borrado-de-cuenta): la referencia de
+   biblioteca es un dato personal sin uso estadístico y se elimina físicamente con la cuenta.
+2. `layout_id`. Tipo de dato: int. PK. FK a [layouts](#planos-de-distribución) con
+   `ON DELETE CASCADE`: sin plano no hay nada a lo que referirse.
+3. `saved_at`. Tipo de dato: timestamp with time zone. NOT NULL. Ordena la biblioteca por lo más
+   recientemente guardado.
+
+El propietario tiene **siempre** una fila aquí, insertada en la misma transacción que la fila de
+[layouts](#planos-de-distribución) durante el ID First. Así [Tu Biblioteca] es una única consulta
+sobre esta tabla y no una unión con `layouts.owner_id`, que además dejaría de encontrar los planos
+propios en cuanto la cuenta se anonimizase.
+
+La clave primaria va en el orden `(user_id, layout_id)`: su prefijo `user_id` sirve la consulta
+principal sin necesidad de un índice adicional. Se crea además un índice sobre `layout_id`, que
+necesitan el borrado en cascada y la pregunta inversa «qué usuarios tienen importado este plano»,
+la que decide si un plano se borra o se anonimiza en
+[RN-70.5](/docs/logica-de-negocio.md#705-borrado-de-un-plano-de-la-biblioteca).
 
 Queries útiles más allá de los básicos CRUD:
-Query 1 - Recuperar todos los planos guardados en el perfil de un usuario. (Útil para cuando el usuario acceda al apartado de 'Mis Planos')
+Query 1 - Recuperar la biblioteca de un usuario. JOIN [layouts](#planos-de-distribución) por
+`layout_id`, filtrando por `is_active`.
+Datos entrantes: `user_id`
+Datos salientes: lista de `layout_id` & `name` & `update_date` & `is_published` & si el usuario es
+el propietario
 
 ## Point of Interest
 
-Se usa POI (point of interest) para referirse a los lugares asignados que pueden tener relacionados un layout. Sinonimos: Point of Sale, Point of Interest, PoS, salepoint, place.
+Se usa POI (*point of interest*) para referirse a los lugares reales que pueden tener un plano
+vinculado. Sinónimos: *point of sale*, punto de venta, PoS, *salepoint*, *place*.
 
-tabla [poi]
+tabla [pois]
 
-1. `poi_id`. Tipo de dato: serial. PK, clave primaria.
-2. `place_id`. Tipo de dato: varchar(100). Preferible su existencia. Punto de venta relacionado al plano. Hace referencia al identificador único de un punto de interés definido por la API de Google Maps conocido como `Place ID`, que es una cadena alfanumérica. (nullable para los casos que sea un punto de interés no registrado por los servidores de Google Maps).
-3. `full_address`. Tipo de dato: varchar(200). Para guardar la dirección del punto de venta en caso de que el punto de venta no esté registrado en Google Maps. Este dato podrá ser nulo por las siguientes razones:
-   1. Si el usuario indica un POI (punto de interés de Google Maps): mediante la API será posible obtener la dirección física del punto de ventaen la mayoria de los casos pero no obligatoriamente todos.
-4. `street_name`. Tipo de dato: varchar(100). Nombre de la calle. NULLABLE.
-5. `street_number`. Tipo de dato: smallint. Numero de portal del lugar en la calle. NULLABLE.
-6. `apartment`. Tipo de dato: varchar(20). El piso si fuera necesario. NULLABLE.
-7. `city_locality`. Tipo de dato: varchar(20). La ciudad/localidad de la dirección. NULLABLE.
-8. `state_province`. Tipo de dato: varchar(20). La provincia de la dirección. NULLABLE.
-9. `postal_code`. Tipo de dato: smallint. Código postal.
+| Nombre de atributo | Tipo de dato     | Tipo de clave  | Constraints                  |
+| ------------------ | ---------------- | -------------- | ---------------------------- |
+| `poi_id`           | SERIAL           | Primary Key    |                              |
+| `place_id`         | varchar(100)     |                | UNIQUE, NULL                 |
+| `display_name`     | varchar(150)     |                | NOT NULL                     |
+| `site_id`          | integer          | FK sites table | NULL, ON DELETE SET NULL     |
+| `latitude`         | double precision |                | NULL, CHECK entre −90 y 90   |
+| `longitude`        | double precision |                | NULL, CHECK entre −180 y 180 |
+| `full_address`     | varchar(200)     |                | NULL                         |
+| `street_name`      | varchar(150)     |                | NULL                         |
+| `street_number`    | varchar(20)      |                | NULL                         |
+| `apartment`        | varchar(20)      |                | NULL                         |
+| `city_locality`    | varchar(100)     |                | NULL                         |
+| `state_province`   | varchar(100)     |                | NULL                         |
+| `postal_code`      | char(5)          |                | NULL                         |
 
-Se prevendrá que haya entradas en la tabla [poi] vacías obligatoriamente exigiendo al usuario que si no localiza ningún POI en un mapa embebido en Google Maps necesitará poner una dirección a mano. Como mínimos indispensables no se implementarán parseos automáticos de direcciones sino que al usuario se le pedirán los datos en campos separados y se guardarán juntos en `full_address`, tampoco se implementarán normalizadores de direcciones ni verificaciones con servicios externos si son direcciones reales.
+El nombre de la tabla es plural y su PK es `poi_id`, por coherencia con `users`/`user_id` y
+`sites`/`site_id` (EC-20.12).
+
+1. `poi_id`. Tipo de dato: serial. PK.
+2. `place_id`. Tipo de dato: varchar(100). UNIQUE, NULLABLE. Identificador único de un punto de
+   interés definido por la API de Google Maps, conocido como `Place ID`: una cadena alfanumérica.
+   Preferible su existencia; nulo cuando el punto de interés no está registrado en Google Maps. El
+   UNIQUE impide que el mismo local entre dos veces y parta sus planos entre dos filas que
+   representan el mismo lugar del mundo. En PostgreSQL un índice UNIQUE admite varios NULL, así que
+   no hace falta declararlo parcial: los POIs personalizados, sin `place_id`, conviven sin chocar
+   entre sí.
+3. `display_name`. Tipo de dato: varchar(150). NOT NULL. Nombre del sitio, por ejemplo «Gadis
+   Alfonso Molina». Lo devuelve la API de Maps; si el POI es personalizado, lo escribe el usuario.
+   Sin él, el listado de planos de un POI enseña una dirección postal en vez de un supermercado.
+4. `site_id`. Tipo de dato: int. FK a [sites](#centros-compatibles) con `ON DELETE SET NULL`.
+   NULLABLE. Ata el local físico a la cadena con escaneo de precios: el Gadis de Alfonso Molina
+   pertenece a la cadena Gadis, que es la que tiene catálogo en línea. Es el único punto que une el
+   subsistema de planos con el de precios. `SET NULL` porque el local sigue existiendo aunque se
+   retire el sitio del scraping.
+5. `latitude`. Tipo de dato: double precision. NULLABLE. CHECK entre −90 y 90.
+6. `longitude`. Tipo de dato: double precision. NULLABLE. CHECK entre −180 y 180. Las coordenadas
+   sitúan los POIs personalizados y permiten pintar los pines del mapa embebido. La
+   [vinculación](/docs/dise%C3%B1o-tfg.md#funcionalidades-usuario-planos) contempla explícitamente
+   «coordenadas aproximadas» como alternativa cuando el sitio no está en Maps.
+7. `full_address`. Tipo de dato: varchar(200). NULLABLE. Dirección del punto de venta. Puede ser
+   nulo cuando el usuario indica un POI de Google Maps: la API devuelve la dirección física en la
+   mayoría de los casos, pero no obligatoriamente en todos.
+8. `street_name`. Tipo de dato: varchar(150). NULLABLE. Nombre de la calle.
+9. `street_number`. Tipo de dato: varchar(20). NULLABLE. Número de portal. Es `varchar` y no
+   numérico porque «s/n», «12-14» y «3 bis» son numeraciones reales y frecuentes.
+10. `apartment`. Tipo de dato: varchar(20). NULLABLE. El piso, si hiciera falta.
+11. `city_locality`. Tipo de dato: varchar(100). NULLABLE. Ciudad o localidad.
+12. `state_province`. Tipo de dato: varchar(100). NULLABLE. Provincia. Los 100 caracteres no son
+    generosidad: «Santa Cruz de Tenerife» son 22 y el varchar(20) anterior no la admitía.
+13. `postal_code`. Tipo de dato: char(5). NULLABLE. Código postal. Es una cadena de cinco dígitos y
+    no un número: el `smallint` anterior desbordaba a partir de Asturias (33xxx, con el techo de
+    `int2` en 32 767) y perdía el cero inicial de Álava (01001) y Barcelona (08001).
+
+Dos CHECK convierten en constraint lo que el documento pedía en prosa:
+
+- `place_id IS NOT NULL OR full_address IS NOT NULL`. Es el «se prevendrá que haya entradas
+  vacías»: si el usuario no localiza el sitio en el mapa embebido, tiene que escribir la dirección a
+  mano.
+- `(latitude IS NULL) = (longitude IS NULL)`. Media coordenada no es una coordenada.
+
+Por razones de velocidad de respuesta se crea un índice sobre `site_id`.
+
+**No se usa PostGIS.** La búsqueda por cercanía del mapa se resuelve con un filtro de caja sobre
+`latitude` y `longitude`; una búsqueda geoespacial de verdad sería una dependencia nueva
+([EC-80.3](/docs/CODING_STANDARDS.md)) para un problema que aún no tenemos.
+
+Como mínimos indispensables no se implementan parseos automáticos de direcciones —al usuario se le
+piden los datos en campos separados y se guardan juntos en `full_address`—, ni normalizadores de
+direcciones, ni verificaciones con servicios externos.
+
+Queries útiles más allá de los básicos CRUD:
+Query 1 - Localizar un POI por su identificador de Google Maps.
+Datos entrantes: `place_id`
+Datos salientes: `poi_id` | void
+Query 2 - Recuperar los POIs dentro de una caja geográfica, para pintar el mapa embebido.
+Datos entrantes: latitud y longitud mínimas y máximas
+Datos salientes: lista de `poi_id` & `display_name` & `latitude` & `longitude`
 
 El modelado `full_address` se extrae por compatibilidad de las especificaciones de los POI de Google Maps:
 
@@ -210,42 +377,136 @@ El modelado `full_address` se extrae por compatibilidad de las especificaciones 
 
 ## Point of Interest Layouts
 
-tabla [place_layouts] siguiento la denominación `Place ID` de la api de Google Maps
+tabla [poi_layouts]
 
-Esta tabla servirá para guardar las relaciones que existen entre puntos de venta identificados en Google Maps, ya sea por su identificador correspondiente o por una dirección física.
+Guarda la relación entre un plano y el punto de venta que esquematiza. Un plano tiene una relación 1
+a N con los POIs, y un POI una relación 0 a N con los planos. El nombre de la tabla y el de su PK
+siguen la convención EC-20.12; el `place_layouts` anterior ni era plural respecto de su concepto ni
+casaba con su propia clave ajena, que es `poi_id`. Ver
+[RN-40.1](/docs/logica-de-negocio.md#401-vinculación-de-un-plano-a-un-poi).
 
-Datos a guardar:
+| Nombre de atributo | Tipo de dato  | Tipo de clave    | Constraints                    |
+| ------------------ | ------------- | ---------------- | ------------------------------ |
+| `poi_layout_id`    | SERIAL        | Primary Key      |                                |
+| `layout_id`        | integer       | FK layouts table | NOT NULL, ON DELETE CASCADE    |
+| `poi_id`           | integer       | FK pois table    | NOT NULL, ON DELETE CASCADE    |
+| `num_upvotes`      | integer       |                  | NOT NULL, DEFAULT 0, CHECK ≥ 0 |
+| `linked_at`        | timestamp +TZ |                  | NOT NULL                       |
 
-1. `place_layout_id`. Tipo de dato: serial. Principalmente para su uso en la verifiación de si un plano ha sido ya votado o no por un usuario.
-2. `layout_id`. Tipo de dato: int. Identificador de plano (id única, FK a [layout](#planos-de-distribución))
-3. `poi_id`. Tipo de dato: int. FK para [poi](#point-of-interest).
-4. `num_upvotes`. Tipo de dato: smallint(int2). Número de upvotes otorgados por los usuarios para ofrecer una forma rápida y visual de los planos mejor valorados.
+1. `poi_layout_id`. Tipo de dato: serial. PK. Es lo que referencian los
+   [upvotes](#upvotes), porque lo que se vota es el par y no el plano suelto.
+2. `layout_id`. Tipo de dato: int. FK a [layouts](#planos-de-distribución) con
+   `ON DELETE CASCADE`. NOT NULL.
+3. `poi_id`. Tipo de dato: int. FK a [pois](#point-of-interest) con `ON DELETE CASCADE`. NOT NULL.
+   Ambas claves ajenas borran en cascada: la vinculación no significa nada sin sus dos extremos.
+4. `num_upvotes`. Tipo de dato: integer. NOT NULL, DEFAULT 0, CHECK ≥ 0. Número de votos, para
+   ofrecer una forma rápida y visual de los planos mejor valorados y para ordenar el listado. Pasa
+   de `smallint` a `integer`: quitar el techo de 32 767 cuesta dos bytes por fila. Es un contador
+   desnormalizado y lo mantiene `Tfg.Application` en la misma transacción que la escritura del voto;
+   el CHECK convierte en error inmediato lo que sería una deriva silenciosa. Ver
+   [RN-40.2](/docs/logica-de-negocio.md#402-upvote-único-por-usuario-y-par).
+5. `linked_at`. Tipo de dato: timestamp with time zone. NOT NULL. Momento de la vinculación.
 
-Por decisiones de velocidad para consultar se crearan indexados a los siguientes campos:
+`UNIQUE (layout_id, poi_id)`: un par plano-POI se vincula una sola vez. Sin él nada impedía
+duplicar la vinculación y partir los votos del mismo plano en el mismo local entre dos filas.
 
-- `place_id`. Para su rápida recuperación cuando un usuario quiera ver los layouts registrados para un punto de interés.
+Por razones de velocidad de respuesta se crean índices para lo siguiente:
+
+- `(poi_id, num_upvotes DESC)`. Es la consulta principal del subsistema —los planos de un POI
+  ordenados por valoración— y la sirve entera desde el índice, sin ordenación en memoria.
+- El propio `UNIQUE (layout_id, poi_id)` sirve, por su prefijo, el sentido inverso —las
+  vinculaciones de un plano— y la comprobación de
+  [RN-30.5](/docs/logica-de-negocio.md#305-requisito-de-publicación) antes de publicar. No hace
+  falta un índice aparte sobre `layout_id`.
 
 Queries útiles más allá de los básicos CRUD:
-Query 1 - Recuperar todos los planos de un POI. (Útil para que un usuario pueda recuperar todos los posibles Layouts guardados que pueda tener el sistema sobre un POI)
-Datos entrantes: `PlaceID` | Localización del punto de venta
-Datos salientes: lista de items con su `layout_id`, `place_address` y `num_upvotes`.
+Query 1 - Recuperar los planos publicados de un POI, ordenados por valoración. JOIN
+[layouts](#planos-de-distribución) por `layout_id`, filtrando por `is_published`.
+Datos entrantes: `poi_id`
+Datos salientes: lista de `poi_layout_id` & `layout_id` & `name` & `num_upvotes`
+Query 2 - Comprobar si un plano tiene alguna vinculación, antes de publicarlo.
+Datos entrantes: `layout_id`
+Datos salientes: booleano
 
 ## Upvotes
 
-Tabla [upvotes] de principal uso lectura ya que es más probable que no se realice la acción de upvote tanto como la lectura de si un usuario ha votado. Al usar específicamente el layout asignado a un POI exacto permite que los usuarios valoren un layout en base a lo útil que es con respecto al POI asignado y no en general ya que un layout puede tener varios POIs asignados pero en unos ser más precisos que en otros.
+tabla [upvotes]
 
-Datos a guardar:
+De uso principalmente de lectura: es más probable consultar si un usuario ha votado que registrar un
+voto nuevo. Al valorar el par plano-POI y no el plano suelto, un mismo plano puede resultar preciso
+para un POI y no para otro.
 
-1. `place_layout_id`. Tipo de dato: int. PK. FK a [place_layouts](#point-of-interest-layouts) Identificador que relacciona un layout con su POI.
-2. `user_id`. Tipo de dato: int. PK. FK a [`users`](#usuario) con `ON DELETE CASCADE`. Identificador que indica qué usuario ya ha hecho upvote. A diferencia de las listas y los planos, el upvote se elimina con la cuenta: es una opinión atribuida a una persona, no un dato agregado que se pueda conservar sin autor. La valoración del par plano-POI baja en consecuencia. Ver [RN-70.2](/docs/logica-de-negocio.md#rn-70-retención-y-borrado-de-datos).
+| Nombre de atributo | Tipo de dato  | Tipo de clave                     | Constraints                 |
+| ------------------ | ------------- | --------------------------------- | --------------------------- |
+| `user_id`          | integer       | Primary Key, FK users table       | NOT NULL, ON DELETE CASCADE |
+| `poi_layout_id`    | integer       | Primary Key, FK poi_layouts table | NOT NULL, ON DELETE CASCADE |
+| `created_at`       | timestamp +TZ |                                   | NOT NULL                    |
+
+1. `user_id`. Tipo de dato: int. PK. FK a [users](#usuario) con `ON DELETE CASCADE`. A diferencia
+   de las listas y los planos, el upvote se elimina con la cuenta y no se anonimiza: es una opinión
+   atribuida a una persona, no un dato agregado que se pueda conservar sin autor. Sin autor no se
+   puede garantizar que un par plano-POI no acumule votos de la misma cuenta. La valoración de los
+   pares afectados baja en consecuencia, y es el comportamiento correcto. Ver
+   [RN-70.2](/docs/logica-de-negocio.md#702-borrado-de-cuenta).
+2. `poi_layout_id`. Tipo de dato: int. PK. FK a
+   [poi_layouts](#point-of-interest-layouts) con `ON DELETE CASCADE`: sin vinculación no hay nada
+   que valorar.
+3. `created_at`. Tipo de dato: timestamp with time zone. NOT NULL. Momento del voto.
+
+La clave primaria compuesta es la que garantiza
+[RN-40.2](/docs/logica-de-negocio.md#402-upvote-único-por-usuario-y-par): un voto por usuario y par.
+
+[RN-40.3](/docs/logica-de-negocio.md#403-un-usuario-no-vota-su-propio-plano) —no votar el plano
+propio— **no puede ser un CHECK**: para conocer al propietario hay que atravesar
+[poi_layouts](#point-of-interest-layouts) hasta [layouts](#planos-de-distribución). Se valida en
+`Tfg.Application`, igual que RN-30.5.
+
+El orden de la PK es `(user_id, poi_layout_id)`. Las tres operaciones que existen son: «¿ha votado
+este usuario este par?», que usa las dos columnas y es indiferente al orden; «todos los votos de un
+usuario»; y el decremento en bloque del borrado de cuenta. Las dos últimas necesitan `user_id` de
+prefijo. Se crea además un índice sobre `poi_layout_id`, para el borrado en cascada y para recontar.
+
+El contador `num_upvotes` de [poi_layouts](#point-of-interest-layouts) lo mantiene
+`Tfg.Application` en la misma transacción que la escritura del voto:
+
+```sql
+-- Dar upvote
+INSERT INTO upvotes (user_id, poi_layout_id, created_at) VALUES ($1, $2, now());
+UPDATE poi_layouts SET num_upvotes = num_upvotes + 1 WHERE poi_layout_id = $2;
+
+-- Retirar upvote
+DELETE FROM upvotes WHERE user_id = $1 AND poi_layout_id = $2;
+UPDATE poi_layouts SET num_upvotes = num_upvotes - 1 WHERE poi_layout_id = $2;
+```
+
+El único camino que la aplicación no ve fila a fila es el `ON DELETE CASCADE` del borrado de cuenta.
+Se resuelve borrando los upvotes **explícitamente antes** que el usuario, dentro de la transacción
+atómica que [RN-70.2](/docs/logica-de-negocio.md#702-borrado-de-cuenta) ya exige:
+
+```sql
+-- Borrado de cuenta, en la transacción que ya existe
+UPDATE poi_layouts pl
+   SET num_upvotes = pl.num_upvotes - d.c
+  FROM (SELECT poi_layout_id, COUNT(*) AS c
+          FROM upvotes WHERE user_id = $1
+         GROUP BY poi_layout_id) d
+ WHERE pl.poi_layout_id = d.poi_layout_id;
+DELETE FROM upvotes WHERE user_id = $1;
+-- ... el resto del borrado de cuenta ...
+DELETE FROM users WHERE user_id = $1;
+```
+
+Así el `CASCADE` queda como red de seguridad que nunca llega a disparar, y la regla vive en
+`Application` y no en la base de datos.
 
 Queries útiles más allá de los básicos CRUD:
-Query 1 - Mirar si existe una entrada para un `user_id` y `place_layout_id`.
-Datos entrantes: `user_id` & `place_layout_id`
-Datos salientes: `user_id` | void
-Query 2 - Recuperar todos los `place_layout_id` a los que un usuario le ha dado upvote.
+Query 1 - Comprobar si un usuario ha votado un par plano-POI.
+Datos entrantes: `user_id` & `poi_layout_id`
+Datos salientes: booleano
+Query 2 - Recuperar todos los pares que un usuario ha votado, para pintar el estado del botón en el
+listado de un POI.
 Datos entrantes: `user_id`
-Datos salientes: lista de `place_layout_id`
+Datos salientes: lista de `poi_layout_id`
 
 ## Sistema de recomendación por co-ocurrencia
 

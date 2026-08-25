@@ -212,9 +212,9 @@ Backend/
 │   │   ├── Users/                  # User, UserRules (RN-10, RN-20)
 │   │   ├── Sessions/               # Session, RefreshToken, SessionRevocationReason (RN-20.3/4/5)
 │   │   ├── Catalog/                # CatalogItem, CatalogTerm, ProductAttribute (RN-50)
-│   │   ├── Layouts/                # Layout, LayoutCell, SectionType — invariantes del plano
+│   │   ├── Layouts/                # Layout, UserLayout, PoiLayout, Upvote (RN-30, RN-40)
 │   │   ├── ShoppingLists/
-│   │   ├── PointsOfSale/
+│   │   ├── PointsOfSale/           # Site, UserSite, Poi
 │   │   └── Pricing/
 │   │
 │   ├── Tfg.Application/            # Un directorio por caso de uso
