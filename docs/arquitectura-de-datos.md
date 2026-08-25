@@ -170,9 +170,45 @@ Datos a guardar:
 Queries útiles más allá de los básicos CRUD:
 Query 1 - Recuperar todos los planos guardados en el perfil de un usuario. (Útil para cuando el usuario acceda al apartado de 'Mis Planos')
 
-## Point of Interest Layouts
+## Point of Interest
 
 Se usa POI (point of interest) para referirse a los lugares asignados que pueden tener relacionados un layout. Sinonimos: Point of Sale, Point of Interest, PoS, salepoint, place.
+
+tabla [poi]
+
+1. `poi_id`. Tipo de dato: serial. PK, clave primaria.
+2. `place_id`. Tipo de dato: varchar(100). Preferible su existencia. Punto de venta relacionado al plano. Hace referencia al identificador único de un punto de interés definido por la API de Google Maps conocido como `Place ID`, que es una cadena alfanumérica. (nullable para los casos que sea un punto de interés no registrado por los servidores de Google Maps).
+3. `full_address`. Tipo de dato: varchar(200). Para guardar la dirección del punto de venta en caso de que el punto de venta no esté registrado en Google Maps. Este dato podrá ser nulo por las siguientes razones:
+   1. Si el usuario indica un POI (punto de interés de Google Maps): mediante la API será posible obtener la dirección física del punto de ventaen la mayoria de los casos pero no obligatoriamente todos.
+4. `street_name`. Tipo de dato: varchar(100). Nombre de la calle. NULLABLE.
+5. `street_number`. Tipo de dato: smallint. Numero de portal del lugar en la calle. NULLABLE.
+6. `apartment`. Tipo de dato: varchar(20). El piso si fuera necesario. NULLABLE.
+7. `city_locality`. Tipo de dato: varchar(20). La ciudad/localidad de la dirección. NULLABLE.
+8. `state_province`. Tipo de dato: varchar(20). La provincia de la dirección. NULLABLE.
+9. `postal_code`. Tipo de dato: smallint. Código postal.
+
+Se prevendrá que haya entradas en la tabla [poi] vacías obligatoriamente exigiendo al usuario que si no localiza ningún POI en un mapa embebido en Google Maps necesitará poner una dirección a mano. Como mínimos indispensables no se implementarán parseos automáticos de direcciones sino que al usuario se le pedirán los datos en campos separados y se guardarán juntos en `full_address`, tampoco se implementarán normalizadores de direcciones ni verificaciones con servicios externos si son direcciones reales.
+
+El modelado `full_address` se extrae por compatibilidad de las especificaciones de los POI de Google Maps:
+
+| FIELD          | REQUIRED  | DESCRIPTION                                  | EXAMPLE                                     |
+| -------------- | --------- | -------------------------------------------- | ------------------------------------------- |
+| Full_Address   | PREFERRED | Contains the full formatted address (see 1.) | 20 W 34th St, Suite 201, New York, NY 10011 |
+| Street_Number  | PREFERRED | Parsed out address                           | 20                                          |
+| Street_Name    | PREFERRED | Parsed out address                           | West 34th Street                            |
+| Apartment      | PREFERRED | Parsed out address                           | Suite 201                                   |
+| City_Locality  | PREFERRED | Parsed out address                           | New York                                    |
+| State_Province | PREFERRED | Parsed out address                           | NY                                          |
+| Postal_Code    | PREFERRED | Parsed out address                           | 10011                                       |
+
+1. Contains the full formatted address including all available details (street number, street name, town/city, state/province/region, country and postal code).
+
+### Posibles futuras mejoras
+
+1. Uso de servicios externos para normalizar direcciones.
+2. Uso de servicios externos para verificar direcciones.
+
+## Point of Interest Layouts
 
 tabla [place_layouts] siguiento la denominación `Place ID` de la api de Google Maps
 
@@ -182,11 +218,8 @@ Datos a guardar:
 
 1. `place_layout_id`. Tipo de dato: serial. Principalmente para su uso en la verifiación de si un plano ha sido ya votado o no por un usuario.
 2. `layout_id`. Tipo de dato: int. Identificador de plano (id única, FK a [layout](#planos-de-distribución))
-3. `place_id`. Tipo de dato: varchar(100). Punto de venta relacionado al plano. Hace referencia al identificador único de un punto de interés definido por la API de Google Maps conocido como `Place ID`, que es una cadena alfanumérica. (nullable para los casos que sea un punto de interés no registrado por los servidores de Google Maps).
-4. `place_address`. Tipo de dato: varchar(200). Para guardar la dirección del punto de venta en caso de que el punto de venta no esté registrado en Google Maps. Este dato no podrá ser nulo por las siguientes razones:
-   1. Si el usuario indica un POI (punto de interés de Google Maps): mediante la API será posible obtener la dirección física del punto de venta.
-   2. Si el usuario NO indica un POI: el usuario ser verá obligado a propocionar la dirección física del punto de venta al que hace referencia este plano de distribución.
-5. `num_upvotes`. Tipo de dato: smallint(int2). Número de upvotes otorgados por los usuarios para ofrecer una forma rápida y visual de los planos mejor valorados.
+3. `poi_id`. Tipo de dato: int. FK para [poi](#point-of-interest).
+4. `num_upvotes`. Tipo de dato: smallint(int2). Número de upvotes otorgados por los usuarios para ofrecer una forma rápida y visual de los planos mejor valorados.
 
 Por decisiones de velocidad para consultar se crearan indexados a los siguientes campos:
 
