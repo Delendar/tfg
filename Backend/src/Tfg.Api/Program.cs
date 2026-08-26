@@ -1,3 +1,4 @@
+using Tfg.Api.Middleware;
 using Tfg.Infrastructure;
 using Tfg.Infrastructure.Persistence;
 
@@ -8,6 +9,10 @@ builder.Services.AddControllers();
 
 // Errores en formato ProblemDetails (RFC 7807).
 builder.Services.AddProblemDetails();
+
+// El UseExceptionHandler() de más abajo ya estaba en el pipeline, pero sin ningún
+// manejador registrado no tenía a quién llamar (EC-50.1).
+builder.Services.AddExceptionHandler<AppExceptionHandler>();
 
 // EC-40.8: el reloj se inyecta. Sin esto no se puede probar la caducidad de una
 // sesión (RN-20.3) sin dormir la prueba quince minutos.
