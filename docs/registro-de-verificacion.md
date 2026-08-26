@@ -394,3 +394,306 @@ Tampoco retroceden las secuencias de identidad que la fixture consumió: `pois_p
 `nextval` no es transaccional. El «no deja rastro» de este script se refiere a las filas —que es
 cierto, y es lo que permite reejecutarlo tantas veces como haga falta sin que la fixture anterior
 interfiera—, no a las estadísticas del planificador ni a las secuencias.
+
+## Registro: plan «Andamiaje transversal (F0)»
+
+Plan del 2026-08-26. Su texto vive en
+`docs/superpowers/plans/2026-08-26-andamiaje-transversal-f0.md`, y su diseño en
+`docs/superpowers/specs/2026-08-26-andamiaje-transversal-f0-design.md`.
+
+Primer plan del repositorio con pruebas automáticas: siete, todas en
+`Tfg.Api.IntegrationTests`. Cuatro son obligatorias por EC-60.1 punto 3 —el formato del token de
+refresco— y tres las pide el criterio de terminación de F0, lo que satisface EC-60.3. Es también
+el primer plan cuya revisión entre tareas la hizo el controlador en persona, no un subagente
+revisor; ese detalle importa porque dos de las incidencias de más abajo solo se detectaron por eso.
+
+| Tarea | Cómo se verificó | Resultado |
+|---|---|---|
+| 1. Ocho enmiendas | `grep` de anclas y `/Documentacion/` | Correcto; anclas nuevas resuelven |
+| 2. TimeProvider | `dotnet build tfgapp.sln` | `Build succeeded`, 0 avisos |
+| 3. IAppDbContext | Compilación (`CS0535` si faltara) | `Build succeeded`; ya la implementaba |
+| 4. Error | Compilación; `grep` ASP.NET en `Domain` | Verde; saltó CA1848, no CA1032 |
+| 5. Cadena JWT | Arranque con `Jwt:Secret` corto | `OptionsValidationException`; concluyente |
+| 6. Arnés y endpoint | `dotnet test --filter WhoAmI...` | TDD completo; la cerró el controlador |
+| 7. Emisión de tokens | `dotnet test` completo | `Passed! - Failed: 0, Passed: 7` |
+
+Igual que en los registros anteriores, la tabla resume y esta subsección da, tarea por tarea, el
+comando exacto y el resultado con todo su detalle. Las fuentes son
+`.superpowers/sdd/2026-08-26-andamiaje-transversal-f0/progress.md` —el ledger del controlador, con
+los rulings— y los informes `task-{1..5,7}-report.md` del mismo directorio; la tarea 6 no tiene
+informe propio porque la terminó el controlador y su detalle vive solo en el ledger.
+
+### Tarea 1 — ocho enmiendas de texto
+
+- `grep -rn "/Documentacion/" docs/logica-de-negocio.md docs/CODING_STANDARDS.md
+  docs/file_structure.md` → sin salida, como se esperaba.
+- `grep -n "205-revocación-de-sesión\|### EC-40.8\|### EC-50.5\|### EC-60.4"` sobre esos mismos
+  ficheros → las cuatro ocurrencias, en las líneas 173, 504 y 691 de `logica-de-negocio.md`
+  y 409, 468 y 528 de `CODING_STANDARDS.md`. Los tres encabezados nuevos o reescritos resuelven.
+
+**Defecto del plan, primero de tres**: el brief citaba los números de línea de dos de los ocho
+pasos («líneas 680-681»), pero el bloque real estaba en las líneas 973-974: los números habían
+caducado porque un paso anterior del propio plan insertaba texto y desplazaba el resto. El texto
+citado coincidía carácter por carácter con el bloque real, así que no hubo ambigüedad sobre
+qué sustituir. Ruling del controlador: localizar los bloques de esta tarea por el texto del
+encabezado (`### EC-50.5 …`, `### EC-60.4 …`), no por el número de línea.
+
+**Primera fuga de alcance**: al comitear, el subagente encontró en el árbol de trabajo compartido
+681 líneas ajenas a su brief —la sección `## RN-50 Listas de la compra` completa en
+`logica-de-negocio.md`, los CU-19 a CU-28 en `especificacion-funcional.md` y cambios en
+`arquitectura-de-datos.md`—, especificación de la fase 6 que nadie había diseñado. El propio
+subagente ya había separado sus hunks con `git apply --cached`, así que el commit quedó limpio.
+Ruling del controlador: ese trabajo no se borra ni se comitea; se preserva en `stash@{0}` y en una
+copia `.patch` del scratchpad, y el árbol vuelve a limpio. Es reversible con `git stash pop`;
+borrarlo sin copia no lo habría sido.
+
+Commit: `20f4356`.
+
+### Tarea 2 — `TimeProvider.System`, agrupada con un recorte de la tarea 1
+
+**Hallazgo (Important) sobre la tarea 1**: el rótulo nuevo de EC-50.5 medía 103 caracteres;
+EC-20.7 fija 100. Ruling: se recorta a «### EC-50.5 Los fallos de una primitiva se devuelven; los
+incumplimientos de una RN se lanzan» (93 caracteres), sin tocar el cuerpo de la regla. El recorte
+se agrupó con esta tarea en vez de un despacho propio (commit `78dd8f4`).
+
+`dotnet build tfgapp.sln` tras registrar `TimeProvider.System` como singleton:
+
+```
+Build succeeded.
+    0 Warning(s)
+    0 Error(s)
+```
+
+Commit: `782165b`.
+
+### Tarea 3 — `IAppDbContext` expone `Sessions` y `RefreshTokens`
+
+`dotnet build tfgapp.sln` → `Build succeeded`, 0 avisos, 0 errores. `AppDbContext` ya implementaba
+los dos `DbSet` con el mismo nombre y tipo, así que no hubo `CS0535` que forzar: la interfaz solo
+declaró lo que la implementación ya tenía.
+
+Commit: `5b34ec0`.
+
+### Tarea 4 — el contrato de error
+
+**`CA1032` no llegó a saltar**, pese a estar anticipado como riesgo del diseño: el primer
+`dotnet build` con `DomainException` tal como la escribía el brief compiló sin ningún aviso sobre
+esa clase. El que rompió el build fue **`CA1848`** («usar delegados `LoggerMessage`»), que
+el plan no anticipó, porque `AppExceptionHandler` es el primer punto de todo `Backend/src` que usa
+`ILogger` — confirmado con
+`grep -rn "LogInformation\|LogError\|LogWarning\|LogDebug\|ILogger" Backend/src --include=*.cs`,
+sin resultados fuera de ese fichero antes del cambio.
+
+Salida de la primera pasada (código literal del brief, sin resolver CA1848):
+
+```
+error CA1848: For improved performance, use the LoggerMessage delegates instead of
+calling 'LoggerExtensions.LogInformation(...)' [AppExceptionHandler.cs(33,13)]
+error CA1848: ... 'LoggerExtensions.LogError(...)' [AppExceptionHandler.cs(37,13)]
+
+Build FAILED.
+    0 Warning(s)
+    2 Error(s)
+```
+
+La primera resolución fue un `[SuppressMessage]` por método sobre `TryHandleAsync` (commit
+`bac2245`). El controlador la revisó y encontró que ese sitio no era el correcto: CA1848 va a
+saltar en todo punto futuro que use `ILogger` —los manejadores de F1, el `BackgroundService` del
+scraping—, y repetir el atributo en cada fichero es la duplicación que EC-20.8 y EC-80.5
+desaconsejan. Ruling: la supresión pasa de por-método a relajación de proyecto en
+`.editorconfig`, con el motivo escrito y un aviso explícito: si algún día se registra dentro de
+un bucle caliente —el candidato es el escaneo de precios por producto—, ese analizador ya no lo
+va a señalar, y es una decisión de diseño que habrá que revisar aparte. Corrección aplicada en
+el commit `547f809`.
+
+`dotnet build tfgapp.sln` tras la corrección → `Build succeeded`, 0 avisos, 0 errores.
+`grep -rn "Microsoft.AspNetCore\|EntityFrameworkCore" Backend/src/Tfg.Domain --include=*.cs` → sin
+resultados: EC-40.1 sigue intacta.
+
+Commits: `bac2245`..`547f809`.
+
+### Tarea 5 — la cadena de autenticación JWT
+
+**Defecto del plan, segundo de tres**: el paso 7 del brief verificaba `ValidateOnStart` arrancando
+con `--Jwt:Secret=""`, un valor que el proveedor de configuración por línea de comandos puede
+interpretar como ausente en vez de como una cadena corta, dejando el resultado ambiguo. Ruling del
+controlador: el valor pasa a `--Jwt:Secret=corto`, que dispara `MinLength(32)` sin ambigüedad; y la
+verificación exige además el PostgreSQL de desarrollo levantado, porque `CatalogSeeder` corre
+antes que `ValidateOnStart`. Sin la BBDD, el resultado se anotaría como no concluyente.
+
+`dotnet build tfgapp.sln` → `Build succeeded`, 0 avisos, 0 errores.
+
+Arranque con `dotnet run --project Backend/src/Tfg.Api --no-build -- --Jwt:Secret=corto`, con el
+PostgreSQL de desarrollo levantado: el arranque llegó hasta `CatalogSeeder` (se ven sus consultas
+EF Core en el log) y **después** falló al evaluar `ValidateOnStart()`:
+
+```
+fail: Microsoft.Extensions.Hosting.Internal.Host[11]
+      Hosting failed to start
+      Microsoft.Extensions.Options.OptionsValidationException: DataAnnotation validation
+      failed for 'JwtOptions' members: 'Secret' with the error: 'The field Secret must be
+      a string or array type with a minimum length of '32'.'.
+```
+
+Resultado **concluyente**: queda resuelto el riesgo que el diseño dejaba condicionado a la
+disponibilidad de la base de datos. El proceso terminó por sí solo, sin dejar ningún `dotnet.exe`
+huérfano (comprobado con `Get-CimInstance Win32_Process -Filter "Name='dotnet.exe'"`).
+
+Commit: `1cdfff0`.
+
+### Tarea 6 — arnés de pruebas y endpoint de diagnóstico
+
+**La terminó el controlador, no un subagente**: el subagente despachado murió a mitad por un
+límite de sesión de la cuenta, y el autor pidió expresamente que el controlador la completase.
+Commit `2d246b4`.
+
+**Segunda fuga de alcance**: al morir, el subagente había creado ya `RegisterUserCommand`,
+`RegisterUserHandler`, `RegisterUserResult`, `UserRules` y `DomainErrorCode` — CU-01, trabajo
+de la fase 1, ajeno a esta tarea — y había **borrado cuatro `.gitkeep`** de
+`Tfg.Application/Users/`, que CLAUDE.md prohíbe borrar porque marcan la estructura prevista.
+Ruling: el trabajo de F1 se preserva en el scratchpad, en `f1-fuera-de-alcance/` (cinco ficheros
+con su ruta relativa), y se retira del árbol; los cuatro `.gitkeep` se restauran con
+`git checkout`.
+
+**Segunda relajación de analizador no prevista por el plan**: `CA1707` prohíbe el guion bajo en
+identificadores, y EC-60.4 exige justo el formato `Método_Escenario_Resultado_RN_NN` para los
+nombres de test. Sin relajarla, no habría compilado ningún test que siguiera la convención del
+proyecto. Ruling: se conserva y se comitea, acotada a `[Backend/tests/**/*.cs]` — código de
+pruebas, no de producción.
+
+**El defecto más serio del plan**: `ApiFactory` usaba `ConfigureAppConfiguration`, que no puede
+funcionar con el modelo de alojamiento mínimo. Verificado empíricamente, no supuesto: la primera
+ejecución falló con `InvalidOperationException: Falta la cadena de conexión`, lanzada desde
+`AddInfrastructure`. La causa: `Program.cs` lee `builder.Configuration` durante la ejecución de
+`Main`, antes de que `WebApplicationFactory` aplique sus propias fuentes de configuración, que solo
+se añaden al construir el host; y los user-secrets no cubren el hueco porque solo se cargan en
+Development. Ruling: la configuración de pruebas entra por **variables de entorno**
+(`ASPNETCORE_ENVIRONMENT`, `ConnectionStrings__DefaultConnection`, `Jwt__Secret`) puestas en el
+constructor estático de `ApiFactory` — la única fuente que `WebApplication.CreateBuilder` lee a
+tiempo —, más `UseEnvironment("Testing")` en `ConfigureWebHost`, deliberadamente redundante: la
+variable gobierna la fase de `CreateBuilder` y `UseEnvironment` el host ya construido, que es de
+donde sale `app.Environment`. Queda anotado aquí porque es conocimiento que hará falta en cada
+prueba de integración futura del backend.
+
+Ciclo TDD ejecutado y con evidencia real:
+
+1. Con `ConfigureAppConfiguration`: `InvalidOperationException: Falta la cadena de conexión`.
+2. Con la factoría corregida y sin controlador: `Assert.Equal() Failure: Expected: Unauthorized,
+   Actual: NotFound` — el 404 que demuestra que la prueba prueba algo.
+3. Con el controlador ya escrito: `Passed! - Failed: 0, Passed: 1`.
+
+**Riesgo del diseño resuelto**: no hizo falta ajustar el `BaseAddress` del cliente por
+`UseHttpsRedirection`; sin puerto HTTPS configurado en el servidor de pruebas, no redirige y el
+riesgo que el diseño dejaba abierto no se materializó.
+
+`dotnet build tfgapp.sln` → `Build succeeded`, 0 avisos, 0 errores.
+
+Commit: `2d246b4`.
+
+### Tarea 7 — emisión de tokens y las seis pruebas restantes
+
+Ciclo TDD del formato del token de refresco:
+
+```
+$ dotnet test --filter RefreshTokenFormatTests    # antes de crear JwtTokenService
+error CS0246: The type or namespace name 'JwtTokenService' could not be found
+
+$ dotnet test --filter RefreshTokenFormatTests    # después
+Passed!  - Failed:     0, Passed:     4, Skipped:     0, Total:     4, Duration: 92 ms
+```
+
+`dotnet test --filter WhoAmIEndpointTests` → `Passed! - Failed: 0, Passed: 3`. Las tres pasaron a
+la primera: `WhoAmI_WithValidToken_ReturnsTheTokenSid_RN_20_5` devolvió 200 con `sub`/`sid`
+correctos, y `WhoAmI_WithExpiredToken_Returns401_RN_20_3` devolvió 401 con `ClockSkew =
+TimeSpan.Zero`.
+
+**La prueba de caducidad no demostraba lo que afirmaba**, hallazgo del controlador tras revisar el
+commit `e140da8`: el reloj se fijaba `AddHours(-1)`, y con `AccessTokenMinutes = 15` el `exp`
+quedaba 45 minutos en el pasado — muy por fuera de los cinco minutos de `ClockSkew` que trae
+ASP.NET Core por omisión, así que el token se habría rechazado igual sin el ajuste explícito a
+`TimeSpan.Zero` que el comentario de la prueba decía comprobar. Defecto del brief, no del
+implementador. Corrección: el reloj pasa a `AddMinutes(-17)`, que deja el `exp` dos minutos en el
+pasado — dentro de la tolerancia por omisión (que lo aceptaría) y fuera de la de cero (que lo
+rechaza).
+
+Comprobación de que la prueba corregida discrimina de verdad el ajuste, ejecutada y no declarada:
+
+```
+# Con ClockSkew = TimeSpan.FromMinutes(5) en Program.cs:
+Assert.Equal() Failure: Values differ
+Expected: Unauthorized
+Actual:   OK
+Failed!  - Failed: 1, Passed: 0, Skipped: 0, Total: 1
+
+# Revertido a ClockSkew = TimeSpan.Zero:
+Passed!  - Failed: 0, Passed: 1, Skipped: 0, Total: 1
+```
+
+`dotnet test` completo, tras la corrección:
+
+```
+Passed!  - Failed:     0, Passed:     7, Skipped:     0, Total:     7, Duration: 245 ms
+```
+
+`dotnet build tfgapp.sln` final → `Build succeeded`, 0 avisos, 0 errores. Las siete pruebas
+coinciden exactamente con las que el plan especificó, comprobado con `--list-tests`.
+
+**Tercer defecto del plan**: la tabla de estructura de ficheros del propio plan atribuía
+`Program.cs` a esta tarea; la tarea 7 solo modifica `DependencyInjection.cs`. Es un error de la
+tabla resumen, no del cuerpo del plan ni de ningún commit: se resolvió dando prioridad a la lista
+de ficheros de la propia tarea.
+
+Commits: `e140da8`..`196c8fc`.
+
+### `traceId` en el `ProblemDetails` — riesgo sin verificar
+
+El diseño esperaba que `AddProblemDetails()` añadiera `traceId` por su cuenta, y lo dejaba
+explícitamente sin comprobar. Sigue sin comprobarse en este repositorio: ninguna de las siete
+pruebas lee esa propiedad del cuerpo, y ningún informe imprime el JSON completo de una respuesta de
+error — solo `status` y `code`, que es lo que las aserciones necesitan. No consta.
+
+### Fugas de alcance de los subagentes
+
+Dos, ambas de subagentes y ambas detectadas por el controlador, no por revisión automática:
+
+1. **Tarea 1**: 681 líneas de la fase 6 (RN-50 completa, CU-19 a CU-28, cambios en
+   `arquitectura-de-datos.md`) escritas sin pedirlo. Preservadas en `stash@{0}` («RN-50 y
+   CU-19..CU-28 fuera de alcance…») y en una copia `.patch` del scratchpad de esa sesión.
+2. **Tarea 6**: trabajo de CU-01 (fase 1) escrito sin pedirlo, y cuatro `.gitkeep` de
+   `Tfg.Application/Users/` borrados. El trabajo de F1 quedó preservado en el scratchpad de esa
+   sesión, en el directorio `f1-fuera-de-alcance/`; los cuatro `.gitkeep` se restauraron con
+   `git checkout`.
+
+Ninguna de las dos llegó a comitearse: en ambos casos el árbol de trabajo quedó limpio antes del
+commit de la tarea correspondiente.
+
+### Criterio de terminación de F0
+
+Los seis puntos del criterio de terminación del plan
+(`docs/superpowers/plans/2026-08-26-andamiaje-transversal-f0.md`, §Criterio de terminación),
+comprobados uno a uno:
+
+1. **`dotnet build tfgapp.sln` compila sin un solo aviso.** Se cumple. Última pasada registrada:
+   `Build succeeded`, 0 Warning(s), 0 Error(s) (tarea 7, tras el commit `196c8fc`).
+2. **`dotnet test` da verde con las siete pruebas.** Se cumple. `Passed! - Failed: 0, Passed: 7,
+   Skipped: 0, Total: 7` (tarea 7), y las siete coinciden con las que especificaba el plan,
+   comprobado con `--list-tests`.
+3. **`WhoAmI_WithoutToken_Returns401WithProblemDetails_EC_50_1` recibe un `401` con cuerpo
+   `ProblemDetails` y extensión `code`.** Se cumple. La propia prueba lo comprueba por aserción
+   (`response.StatusCode == Unauthorized`, `problem["status"] == 401`,
+   `problem["code"] == "ERROR_UNAUTHENTICATED"`) y pasa dentro de la batería verde de la tarea 6 y
+   de la tarea 7.
+4. **La aplicación no arranca si falta `Jwt:Secret`, y el mensaje lo dice.** Se cumple, verificado
+   empíricamente en la tarea 5 con `--Jwt:Secret=corto` (no con un valor vacío: ver el defecto de
+   plan corregido en esa tarea) y con el PostgreSQL de desarrollo levantado. El mensaje nombra el
+   campo: `OptionsValidationException: ... 'Secret' ... minimum length of '32'`.
+5. **Lo ejecutado está anotado en `docs/registro-de-verificacion.md`.** Se cumple con este propio
+   registro.
+6. **La trazabilidad está al día.** Se cumple. Este plan no crea ni modifica ningún `CU-NN` ni
+   `RN-NN` de fondo: la tarea 1 amplía RN-20.5 y RN-SEG-02 §3.2 con texto que no cambia su
+   Trazabilidad existente (CU-02, CU-03, CU-04, CU-05, ya correctas antes del plan), y las reglas
+   nuevas (EC-40.8, EC-50.5 reescrita, EC-60.4 reescrita) son de `CODING_STANDARDS.md`, que no
+   lleva Trazabilidad a `CU-NN`. La tarea 1 verificó además, con `grep`, que las anclas nuevas o
+   reescritas resuelven y que no queda ningún enlace a `/Documentacion/`.
+
+Los seis puntos se cumplen.
