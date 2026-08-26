@@ -1,5 +1,10 @@
+using System.Text;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.Extensions.Options;
+using Microsoft.IdentityModel.Tokens;
 using Tfg.Api.Middleware;
 using Tfg.Infrastructure;
+using Tfg.Infrastructure.Identity;
 using Tfg.Infrastructure.Persistence;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -19,6 +24,42 @@ builder.Services.AddExceptionHandler<AppExceptionHandler>();
 builder.Services.AddSingleton(TimeProvider.System);
 
 builder.Services.AddOpenApi();
+
+// Opciones de sesión y JWT. ValidateOnStart: sin Jwt:Secret la aplicación no arranca,
+// en vez de fallar en la primera petición autenticada (RN-20.3, RN-SEG-02).
+builder.Services.AddOptions<JwtOptions>()
+    .Bind(builder.Configuration.GetSection(JwtOptions.SectionName))
+    .ValidateDataAnnotations()
+    .ValidateOnStart();
+
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
+
+builder.Services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme)
+    .Configure<IOptions<JwtOptions>>((bearer, jwtOptions) =>
+    {
+        var jwt = jwtOptions.Value;
+
+        // Sin esto el manejador reescribe 'sub' como ClaimTypes.NameIdentifier, y el
+        // claim 'sid' de RN-20.5 dejaría de leerse por su nombre.
+        bearer.MapInboundClaims = false;
+
+        bearer.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidateIssuer = true,
+            ValidIssuer = jwt.Issuer,
+            ValidateAudience = true,
+            ValidAudience = jwt.Audience,
+            ValidateIssuerSigningKey = true,
+            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwt.Secret)),
+            ValidateLifetime = true,
+
+            // Por omisión son cinco minutos: un token de quince valdría veinte, y la
+            // prueba de caducidad de RN-20.3 no ejercería nada.
+            ClockSkew = TimeSpan.Zero,
+        };
+
+        bearer.Events = JwtBearerProblemEvents.Create();
+    });
 
 // Composition root: registra persistencia, hashing, scraping, Maps, IA y JWT.
 builder.Services.AddInfrastructure(builder.Configuration);
@@ -42,8 +83,9 @@ app.UseStatusCodePages();
 
 app.UseHttpsRedirection();
 
-// TODO: AddAuthentication().AddJwtBearer(...) + app.UseAuthentication() al
-// implementar CU-02 (inicio de sesión) y los tokens de refresco.
+// El orden importa y no es intercambiable: UseAuthorization() sin UseAuthentication()
+// delante devuelve 401 a todo, con token válido y sin ningún mensaje que oriente.
+app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
