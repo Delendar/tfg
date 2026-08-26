@@ -9,6 +9,10 @@ builder.Services.AddControllers();
 // Errores en formato ProblemDetails (RFC 7807).
 builder.Services.AddProblemDetails();
 
+// EC-40.8: el reloj se inyecta. Sin esto no se puede probar la caducidad de una
+// sesión (RN-20.3) sin dormir la prueba quince minutos.
+builder.Services.AddSingleton(TimeProvider.System);
+
 builder.Services.AddOpenApi();
 
 // Composition root: registra persistencia, hashing, scraping, Maps, IA y JWT.
