@@ -49,6 +49,17 @@ dotnet_diagnostic.IDE0005.severity = error
 # exige; ver las secciones de Tfg.Domain y Tfg.Application al final.
 dotnet_diagnostic.CS1591.severity = none
 
+# CA1848 pide delegados LoggerMessage generados por rendimiento. El proyecto
+# registra en fronteras —el manejador de excepciones, los trabajos en segundo
+# plano del scraping— y no dentro de bucles, así que el coste de la llamada
+# directa a ILogger no es sensible aquí. La alternativa, una clase parcial con
+# su delegado generado por cada punto de registro, es la abstracción que
+# EC-10.2 y EC-80.5 desaconsejan a esta escala. Aviso: si algún día se registra
+# dentro de un bucle caliente —el candidato es el escaneo de precios por
+# producto—, eso es una decisión de diseño que hay que revisar aparte, porque
+# este analizador ya no la va a señalar.
+dotnet_diagnostic.CA1848.severity = none
+
 # EC-50.4 Guardas al principio del método y siempre con llaves.
 csharp_prefer_braces = true:error
 dotnet_diagnostic.IDE0011.severity = error

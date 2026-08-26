@@ -1,4 +1,3 @@
-using System.Diagnostics.CodeAnalysis;
 using Microsoft.AspNetCore.Diagnostics;
 using Tfg.Domain.Common;
 
@@ -20,11 +19,6 @@ public sealed class AppExceptionHandler(
     ILogger<AppExceptionHandler> logger) : IExceptionHandler
 {
     /// <inheritdoc />
-    [SuppressMessage(
-        "Performance",
-        "CA1848",
-        Justification = "Solo se ejecuta ante una excepción, no en una ruta caliente: la " +
-            "plantilla de LoggerMessage no compensa aquí.")]
     public async ValueTask<bool> TryHandleAsync(
         HttpContext httpContext,
         Exception exception,
