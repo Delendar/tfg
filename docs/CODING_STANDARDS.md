@@ -465,7 +465,7 @@ invisible en el diff.
 
 **Verificación:** automática — `csharp_prefer_braces` e `IDE0011` como error en `.editorconfig`.
 
-### EC-50.5 Los fallos esperados de una primitiva se devuelven; los incumplimientos de una RN se lanzan
+### EC-50.5 Los fallos de una primitiva se devuelven; los incumplimientos de una RN se lanzan
 
 Las primitivas de `Domain` e `Infrastructure` que pueden fallar de forma normal —parseo,
 verificación, conversión— exponen un patrón `TryParse` o un resultado. Referencia existente:
