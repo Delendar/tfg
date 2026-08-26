@@ -1,6 +1,12 @@
 using System.Net;
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
+using Tfg.Application.Common.Interfaces;
+using Tfg.Domain.Sessions;
+using Tfg.Infrastructure.Identity;
 
 namespace Tfg.Api.IntegrationTests;
 
@@ -28,5 +34,59 @@ public sealed class WhoAmIEndpointTests(ApiFactory factory) : IClassFixture<ApiF
         var problem = await response.Content.ReadFromJsonAsync<JsonElement>();
         Assert.Equal(401, problem.GetProperty("status").GetInt32());
         Assert.Equal("ERROR_UNAUTHENTICATED", problem.GetProperty("code").GetString());
+    }
+
+    /// <summary>
+    /// El camino positivo: un token emitido por el propio sistema tiene que ser aceptado
+    /// por el validador, y el sid tiene que llegar legible (RN-20.5, condición 5). Es la
+    /// única prueba que distingue una cadena bien configurada de una rota, porque un 401
+    /// sale igual en los dos casos.
+    /// </summary>
+    [Fact]
+    public async Task WhoAmI_WithValidToken_ReturnsTheTokenSid_RN_20_5()
+    {
+        var tokenService = factory.Services.GetRequiredService<ITokenService>();
+        var token = tokenService.CreateAccessToken(new Session { SessionId = 42, UserId = 7 });
+
+        var body = await GetWhoAmIAsync(token, HttpStatusCode.OK);
+
+        Assert.Equal("7", body.GetProperty("sub").GetString());
+        Assert.Equal("42", body.GetProperty("sid").GetString());
+    }
+
+    /// <summary>
+    /// Un token cuyo exp ya pasó debe rechazarse (RN-20.3, condición 1). Con el ClockSkew
+    /// de cinco minutos que trae ASP.NET Core por omisión, esta prueba pasaría igual sin
+    /// que la caducidad se respetase de verdad; con ClockSkew a cero, no.
+    /// </summary>
+    [Fact]
+    public async Task WhoAmI_WithExpiredToken_Returns401_RN_20_3()
+    {
+        var options = factory.Services.GetRequiredService<IOptions<JwtOptions>>();
+        var pastClock = new FixedTimeProvider(DateTimeOffset.UtcNow.AddHours(-1));
+        var expiredService = new JwtTokenService(options, pastClock);
+
+        var token = expiredService.CreateAccessToken(new Session { SessionId = 42, UserId = 7 });
+
+        var body = await GetWhoAmIAsync(token, HttpStatusCode.Unauthorized);
+
+        Assert.Equal("ERROR_UNAUTHENTICATED", body.GetProperty("code").GetString());
+    }
+
+    /// <summary>Llama al endpoint con el token dado y comprueba el código de estado.</summary>
+    /// <param name="token">JWT que va en la cabecera <c>Authorization</c>.</param>
+    /// <param name="expected">Código de estado que se espera.</param>
+    /// <returns>El cuerpo de la respuesta, ya deserializado.</returns>
+    private async Task<JsonElement> GetWhoAmIAsync(string token, HttpStatusCode expected)
+    {
+        var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+        var response = await client.GetAsync(
+            new Uri("/api/diagnostics/whoami", UriKind.Relative));
+
+        Assert.Equal(expected, response.StatusCode);
+
+        return await response.Content.ReadFromJsonAsync<JsonElement>();
     }
 }
