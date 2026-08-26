@@ -55,15 +55,17 @@ public sealed class WhoAmIEndpointTests(ApiFactory factory) : IClassFixture<ApiF
     }
 
     /// <summary>
-    /// Un token cuyo exp ya pasó debe rechazarse (RN-20.3, condición 1). Con el ClockSkew
-    /// de cinco minutos que trae ASP.NET Core por omisión, esta prueba pasaría igual sin
-    /// que la caducidad se respetase de verdad; con ClockSkew a cero, no.
+    /// Un token cuyo exp ya pasó debe rechazarse (RN-20.3, condición 1). El reloj se fija
+    /// dos minutos después de la caducidad del token: dentro de la tolerancia de cinco
+    /// minutos que trae ASP.NET Core por omisión, que lo daría por válido, y fuera de una
+    /// tolerancia de cero, que lo rechaza. Así la prueba falla si <c>ClockSkew</c> deja de
+    /// ser cero, que es justo lo que tiene que demostrar.
     /// </summary>
     [Fact]
     public async Task WhoAmI_WithExpiredToken_Returns401_RN_20_3()
     {
         var options = factory.Services.GetRequiredService<IOptions<JwtOptions>>();
-        var pastClock = new FixedTimeProvider(DateTimeOffset.UtcNow.AddHours(-1));
+        var pastClock = new FixedTimeProvider(DateTimeOffset.UtcNow.AddMinutes(-17));
         var expiredService = new JwtTokenService(options, pastClock);
 
         var token = expiredService.CreateAccessToken(new Session { SessionId = 42, UserId = 7 });
