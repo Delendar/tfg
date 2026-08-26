@@ -249,7 +249,7 @@ Backend/
 │   │
 │   └── Tfg.Api/
 │       ├── Controllers/            # AuthController, LayoutsController, ShoppingListsController...
-│       ├── Middleware/             # ExceptionHandlingMiddleware -> ProblemDetails
+│       ├── Middleware/             # AppExceptionHandler -> ProblemDetails
 │       ├── Program.cs
 │       ├── appsettings.json
 │       └── appsettings.Development.json
@@ -257,7 +257,7 @@ Backend/
 ├── tests/
 │   ├── Tfg.Domain.Tests/           # Invariantes del plano, reglas de negocio
 │   ├── Tfg.Application.Tests/      # Casos de uso con dobles de prueba de los puertos
-│   └── Tfg.Api.IntegrationTests/   # WebApplicationFactory sobre PostgreSQL, y lo de Infrastructure
+│   └── Tfg.Api.IntegrationTests/   # WebApplicationFactory; la BBDD se decide en F1 (INF-05)
 │
 └── scripts/
     ├── verificacion-esquema.sql    # Comprueba el esquema del catálogo y los precios con datos de prueba

@@ -48,12 +48,20 @@ especulativa cuesta tiempo de plazo y hay que defenderla en la memoria.
 
 ### EC-10.3 Identificadores en inglés, comentarios en español
 
-Los nombres de tipos, métodos, variables, tablas y ficheros van en inglés. Los comentarios, los
-`///` y la documentación van en español.
+Los nombres de tipos, métodos, variables, tablas, ficheros y **segmentos de URL** van en inglés.
+Los comentarios, los `///` y la documentación van en español.
+
+Los segmentos de URL van además en `kebab-case` y en plural para las colecciones:
+`/api/shopping-lists`, `/api/layouts/{id}/upvotes`.
 
 **Por qué:** es la convención de facto ya establecida en `User.cs` y `Argon2PasswordHasher.cs`, y
 la que separa el código —que se lee en el idioma de sus librerías— de la memoria, que se entrega en
 español.
+
+Una ruta HTTP es además un identificador público y permanente: `/api/shopping-lists` se lee igual
+que la tabla `shopping_lists` y que el `ShoppingListsController` que la sirve, mientras que
+`/api/listas-de-la-compra` obligaría a traducir en cada frontera. Cambiarlo con los controladores
+ya escritos es cambiar otros tantos contratos públicos.
 
 **Verificación:** manual.
 
@@ -398,6 +406,17 @@ petición. Ningún componente ni hook de funcionalidad lo hace por su cuenta.
 
 **Verificación:** manual.
 
+### EC-40.8 La hora se obtiene de `TimeProvider`, nunca de `DateTime.UtcNow`
+
+Todo código de `Application` e `Infrastructure` que necesite el instante actual recibe
+`TimeProvider` por constructor y llama a `GetUtcNow()`.
+
+**Por qué:** `DateTime.UtcNow` es una dependencia oculta del reloj del sistema. Con ella, probar que
+una sesión caduca a los 30 días exige esperar 30 días; con `TimeProvider`, la prueba adelanta el
+reloj. Lo necesitan RN-20.3, RN-20.4, RN-30.3 y RN-70.4.
+
+**Verificación:** manual.
+
 ---
 
 ## EC-50 Errores y validación
@@ -406,6 +425,14 @@ petición. Ningún componente ni hook de funcionalidad lo hace por su cuenta.
 
 Formato RFC 7807, con el código definido en la regla de negocio
 (`ERROR_EMAIL_ALREADY_EXISTS`, `ERROR_EMAIL_INVALID`) en el cuerpo de la respuesta.
+
+El código viaja en la extensión de primer nivel `code`, nunca en `type` —que RFC 7807 reserva para
+un URI— ni en `title`, que es el texto legible que esta misma regla prohíbe interpretar.
+
+Tres códigos no pertenecen a ninguna regla de negocio porque son fallos de la capa de transporte:
+`ERROR_UNAUTHENTICATED` (401, falta el token o no es válido), `ERROR_FORBIDDEN` (403, identificado
+pero el recurso no le pertenece) y `ERROR_INTERNAL` (500, fallo imprevisto; el cuerpo nunca incluye
+la traza ni el mensaje de la excepción).
 
 **Por qué:** el frontend decide el mensaje a partir del código, sin interpretar cadenas de texto
 que cambian al traducirlas.
@@ -438,13 +465,22 @@ invisible en el diff.
 
 **Verificación:** automática — `csharp_prefer_braces` e `IDE0011` como error en `.editorconfig`.
 
-### EC-50.5 Los fallos esperados se devuelven, no se lanzan
+### EC-50.5 Los fallos esperados de una primitiva se devuelven; los incumplimientos de una RN se lanzan
 
-Para lo que puede fallar de forma normal se emplea un resultado o un patrón `TryParse`. Las
-excepciones quedan para lo excepcional. Referencia existente: `Argon2PasswordHasher.TryParse`.
+Las primitivas de `Domain` e `Infrastructure` que pueden fallar de forma normal —parseo,
+verificación, conversión— exponen un patrón `TryParse` o un resultado. Referencia existente:
+`Argon2PasswordHasher.TryParse`.
 
-**Por qué:** una contraseña que no coincide no es una circunstancia excepcional, y usar excepciones
-para el flujo normal las hace caras e invisibles.
+El incumplimiento de una `RN-NN` detectado en un manejador de `Application` se lanza como
+`DomainException` con el código de la regla, y lo traduce el manejador de excepciones de EC-50.1.
+
+**Por qué:** son dos problemas distintos. Una cadena PHC malformada es un dato que el llamante tiene
+que inspeccionar, y envolverla en una excepción obliga a un `try` en el flujo normal. Un
+`ERROR_LOGIN_FAILED`, en cambio, no lo inspecciona nadie: viaja intacto hasta la frontera HTTP.
+Devolverlo obligaría a que cada manejador y cada controlador lo propagasen a mano, y **olvidar esa
+propagación produce un 200 con un cuerpo vacío, en silencio**, mientras que olvidar una excepción
+produce un 500 registrado. El coste de la excepción es irrelevante en este contexto: entre 10 y
+50 µs frente a los ~50 ms que RN-SEG-01 ya gasta en Argon2id.
 
 **Verificación:** manual.
 
@@ -491,6 +527,9 @@ decisión del autor, no del asistente.
 
 ### EC-60.4 Cada test nombra en su título la regla que protege
 
+El nombre va en inglés, como todo identificador (EC-10.3), con la forma
+`Método_Escenario_ResultadoEsperado_RN_NN`. El cuerpo y los `///` siguen en español.
+
 **Por qué:** cuando falla, el nombre debe decir qué se ha roto sin abrir el fichero.
 
 **Verificación:** manual.
@@ -498,7 +537,7 @@ decisión del autor, no del asistente.
 ```csharp
 // ✓
 [Fact]
-public void Hash_ProduceSaltDistintoPorContraseña_RN_SEG_01() { … }
+public void Hash_ProducesDistinctSaltPerPassword_RN_SEG_01() { … }
 ```
 
 ---

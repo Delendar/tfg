@@ -201,6 +201,10 @@ la revocación depende del motivo, y los tres motivos tienen alcances distintos.
    está cambiando la contraseña**.
 4. Una revocación no pisa a otra: solo se revocan las familias cuyo `revoked_at` sea NULL, de modo
    que un motivo posterior no borra el motivo por el que una familia ya estaba revocada.
+5. El servidor identifica «la sesión actual» por el claim `sid` del JWT de acceso, que contiene el
+   `session_id` de la familia desde la que se emitió. Los motivos `Logout` (0) y `PasswordChanged`
+   (2) resuelven su alcance a partir de ese claim, sin que el cliente tenga que enviar el secreto
+   del token de refresco.
 
 **Acciones del sistema (salidas)**:
 
@@ -215,6 +219,11 @@ la revocación depende del motivo, y los tres motivos tienen alcances distintos.
   haya revocado su sesión o no. Es una ventana de hasta 15 minutos y es la contrapartida de no
   consultar la base de datos en cada petición autenticada. Cerrarla exigiría la lista negra de
   tokens que CU-03 anota como posible incremento.
+- El `sid` viaja en el cuerpo del JWT, que es Base64Url y por tanto legible por el cliente. Se
+  asume: es un identificador entero opaco, no permite deducir el usuario ni el número de sesiones
+  ajenas, y no sirve como credencial —cualquier operación que lo use exige además un JWT con firma
+  válida—. La alternativa, que el cliente enviase el secreto del token de refresco en el cierre de
+  sesión y en el cambio de contraseña, lo sacaría de `lib/api-client.ts` y contradiría EC-40.7.
 
 **Trazabilidad**:
 
@@ -677,8 +686,10 @@ elegido por una persona. Se entrega al cliente una sola vez y en base de datos s
 3. Prohibiciones:
    1. Cero registros: el secreto en claro no debe aparecer en logs, trazas de error, memoria caché
       ni parámetros de URL.
-   2. Queda prohibido devolver al cliente el `token_id` o el `session_id`: lo único que sale del
-      servidor es el secreto opaco.
+   2. Queda prohibido devolver al cliente el `token_id`. El `session_id` viaja **únicamente** como
+      claim `sid` del JWT de acceso, según la condición 5 de
+      [RN-20.5](#205-revocación-de-sesión); no aparece en ningún cuerpo de respuesta ni en ninguna
+      URL. Lo único que sale del servidor por el canal del refresco sigue siendo el secreto opaco.
 
 #### Por qué no se usa Argon2id
 
