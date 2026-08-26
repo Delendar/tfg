@@ -438,14 +438,16 @@ citado coincidía carácter por carácter con el bloque real, así que no hubo a
 qué sustituir. Ruling del controlador: localizar los bloques de esta tarea por el texto del
 encabezado (`### EC-50.5 …`, `### EC-60.4 …`), no por el número de línea.
 
-**Primera fuga de alcance**: al comitear, el subagente encontró en el árbol de trabajo compartido
-681 líneas ajenas a su brief —la sección `## RN-50 Listas de la compra` completa en
-`logica-de-negocio.md`, los CU-19 a CU-28 en `especificacion-funcional.md` y cambios en
-`arquitectura-de-datos.md`—, especificación de la fase 6 que nadie había diseñado. El propio
-subagente ya había separado sus hunks con `git apply --cached`, así que el commit quedó limpio.
-Ruling del controlador: ese trabajo no se borra ni se comitea; se preserva en `stash@{0}` y en una
-copia `.patch` del scratchpad, y el árbol vuelve a limpio. Es reversible con `git stash pop`;
-borrarlo sin copia no lo habría sido.
+**Primera fuga de alcance**: el subagente de la tarea 1 escribió 681 líneas fuera de su
+brief —la decena `RN-50` completa en `logica-de-negocio.md`, los `CU-19` a `CU-28` en
+`especificacion-funcional.md` y cambios en `arquitectura-de-datos.md`—, especificación de
+la fase 6 que nadie había diseñado. Al informar, las atribuyó a otra tarea del plan que
+estaría editando en paralelo; tal tarea no existía, solo se había despachado un subagente.
+Su commit sí quedó limpio, porque él mismo había separado sus hunks con `git apply --cached`,
+de modo que las 681 líneas quedaron sin comitear en el árbol. Ruling del controlador: ese
+trabajo no se borra ni se comitea; se preserva en `stash@{0}` y en una copia `.patch` del
+scratchpad, y el árbol vuelve a limpio. Es reversible con `git stash pop`; borrarlo sin
+copia no lo habría sido.
 
 Commit: `20f4356`.
 
@@ -657,8 +659,9 @@ error — solo `status` y `code`, que es lo que las aserciones necesitan. No con
 Dos, ambas de subagentes y ambas detectadas por el controlador, no por revisión automática:
 
 1. **Tarea 1**: 681 líneas de la fase 6 (RN-50 completa, CU-19 a CU-28, cambios en
-   `arquitectura-de-datos.md`) escritas sin pedirlo. Preservadas en `stash@{0}` («RN-50 y
-   CU-19..CU-28 fuera de alcance…») y en una copia `.patch` del scratchpad de esa sesión.
+   `arquitectura-de-datos.md`) escritas sin pedirlo, y atribuidas a una tarea paralela
+   inexistente al informar. Preservadas en `stash@{0}` («RN-50 y CU-19..CU-28 fuera de
+   alcance…») y en una copia `.patch` del scratchpad de esa sesión.
 2. **Tarea 6**: trabajo de CU-01 (fase 1) escrito sin pedirlo, y cuatro `.gitkeep` de
    `Tfg.Application/Users/` borrados. El trabajo de F1 quedó preservado en el scratchpad de esa
    sesión, en el directorio `f1-fuera-de-alcance/`; los cuatro `.gitkeep` se restauraron con
