@@ -629,6 +629,72 @@ builder.HasIndex(t => t.Label, "ix_catalog_terms_label_trgm")
   `SiteProductConfiguration`, `HasIndex(p => p.ItemId).HasDatabaseName("ix_site_products_item_id_matched")`
   no lo lleva porque ahí solo se reconfigura el índice que la convención ya crea para la FK.
 
+## PostgreSQL: estadísticas y planes de ejecución
+
+### `ANALYZE`
+
+Comando que recorre una tabla —entera, o por muestreo si es grande— y guarda sus estadísticas para
+el planificador: en `pg_class`, `reltuples` (filas) y `relpages` (páginas de 8 kB); en
+`pg_statistic`, y por cada columna, la fracción de nulos, los valores más frecuentes, un histograma,
+la correlación física y `n_distinct` (cuántos valores distintos hay).
+
+```sql
+ANALYZE poi_layouts;
+```
+
+- Sin estadísticas de una columna, la selectividad de una igualdad se estima con la constante
+  `DEFAULT_EQ_SEL` = 0.005: el planificador supone que `poi_id = <valor>` devuelve el 0,5 % de la
+  tabla, sea cual sea su contenido. Con `n_distinct` = 8 sobre 3200 filas, estima 400.
+- Ejecutado dentro de una transacción, las filas de `pg_statistic` desaparecen con el `ROLLBACK`,
+  pero `reltuples` y `relpages` no: se escriben *in place*, fuera del MVCC. Tras ejecutar y revertir
+  `Backend/scripts/verificacion-planos.sql`, `poi_layouts.reltuples` seguía marcando 3200 con la
+  tabla vacía.
+- No es la opción `ANALYZE` de `EXPLAIN`. Este comando no ejecuta ninguna consulta.
+
+### `EXPLAIN` y `COSTS OFF`
+
+Imprime el árbol de ejecución que el planificador elegiría para una consulta, sin ejecutarla. Se lee
+de dentro afuera: las hojas son accesos a tablas (`Seq Scan`, `Index Scan`, `Bitmap Index Scan`) y
+los nodos superiores los combinan (`Hash Join`, `Sort`, `Limit`).
+
+```sql
+EXPLAIN (COSTS OFF) SELECT … ;
+```
+
+- `COSTS OFF` suprime el `(cost=… rows=… width=…)` de cada nodo y deja solo los nombres y la forma
+  del árbol. Esos números varían con la máquina, la versión y las estadísticas del momento; sin
+  ellos, un plan copiado en la documentación sigue siendo comprobable meses después. Lo que se
+  pierde es la estimación de filas, que es justo lo que delata una estadística ausente.
+- Con la opción `ANALYZE`, `EXPLAIN (ANALYZE) …` sí ejecuta la consulta y añade filas y tiempos
+  reales junto a los estimados. Sobre un `INSERT`, `UPDATE` o `DELETE`, los ejecuta de verdad.
+- El plan impreso es siempre el que el optimizador elegiría. Lo que falla sin estadísticas no es el
+  `EXPLAIN`, sino la cardinalidad con la que el optimizador decide.
+
+### `ix_poi_layouts_poi_id_num_upvotes`: qué demostró medirlo
+
+El índice `(poi_id, num_upvotes DESC)` de `poi_layouts` se midió con `EXPLAIN (COSTS OFF)` en el
+bloque 12 de `Backend/scripts/verificacion-planos.sql`. Costó tres intentos, y cada fracaso dejó un
+hecho:
+
+- **Sin `ANALYZE`**: `Bitmap Index Scan` con un `Sort` encima, incluso forzando
+  `enable_seqscan = off`. La tabla tenía dos filas y ninguna estadística.
+- **Con `ANALYZE` sobre la tabla vacía**: salió el `Index Scan` sin `Sort` que se buscaba, pero con
+  `reltuples` = 0 el índice gana por definición. Un experimento cuyo resultado lo garantiza una
+  estimación falsa no mide nada.
+- **Con 3200 filas sintéticas y `ANALYZE`**: sobre `poi_layouts` en solitario y sin forzar nada, el
+  planificador eligió `Index Scan using ix_poi_layouts_poi_id_num_upvotes` sin `Sort`, con 400 de
+  las 3200 filas seleccionadas — el 12,5 %, proporción en la que un `Seq Scan` es una alternativa
+  seria.
+
+La decisión sobre el modelado es dejar el índice tal cual: sirve el filtro por `poi_id` y entrega
+las filas ya ordenadas por `num_upvotes DESC`. Lo que la medición corrigió fue la afirmación
+escrita, no el índice. La Query 1 completa —con el `JOIN` a `layouts` filtrando por `is_published`—
+sí lleva un `Sort` en esta fixture: sin ningún plano publicado, el planificador prefiere un
+`Hash Join`, que no conserva el orden de su lado sondeado. `arquitectura-de-datos.md` pasó de decir
+que el índice «la sirve entera desde el índice» a «sirve el filtro y la ordenación sin `Sort`».
+
+Los tres planes, con su salida literal, están en `registro-de-verificacion.md`.
+
 ## Npgsql: mapeo de tipos a jsonb
 
 ### `EnableDynamicJson()`: opt-in para serializar tipos arbitrarios a jsonb
