@@ -156,3 +156,13 @@ dotnet_diagnostic.IDE0161.severity = none
 # ---------------------------------------------------------------------------
 [Backend/src/Tfg.Domain/Catalog/ProductAttribute.cs]
 dotnet_code_quality.CA1711.allowed_suffixes = Attribute
+
+# ---------------------------------------------------------------------------
+# EC-60.4 exige nombres de test con guion bajo (Método_Escenario_Resultado_RN_NN).
+# CA1707 («los identificadores no llevan guion bajo») lo contradice y, con
+# AnalysisMode=Recommended y TreatWarningsAsErrors, rompería la compilación de
+# cualquier test que siga la convención del proyecto. Se relaja solo aquí,
+# donde EC-60.4 aplica.
+# ---------------------------------------------------------------------------
+[Backend/tests/**/*.cs]
+dotnet_diagnostic.CA1707.severity = none
