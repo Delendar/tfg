@@ -4,6 +4,12 @@
 > **rellena** con los nombres de clase concretos que exigen los CU-01..CU-17 y las funcionalidades
 > descritas en `diseño-tfg.md`.
 > Prerrequisitos: `02-inyeccion-y-pipeline.md` (ciclos de vida) y `04-sessions-vs-jwt.md` (RN-20).
+>
+> **Revisado tras INF-01, INF-02 e INF-03.** La primera versión de este documento daba por hecho que
+> un manejador devolvía `Result<T>`; EC-50.5 se reescribió después y hoy dice lo contrario —los
+> incumplimientos de una `RN-NN` se **lanzan** como `DomainException`—, y `AppExceptionHandler` ya
+> está implementado. Todos los ejemplos están reescritos con ese contrato. Si encuentras `Result<T>`
+> en algún apunte, es de la versión vieja.
 
 Marcadores usados en todo el documento:
 
@@ -25,14 +31,27 @@ Backend/src/
 │   │                                  Si aparece un "using Microsoft.EntityFrameworkCore"
 │   │                                  aquí, la arquitectura está rota (EC-40.1).
 │   ├── Common/
-│   │   ├── DomainException.cs           excepción base del dominio
+│   │   ├── DomainException.cs       [HOY] incumplimiento de una RN: Kind + Code
+│   │   ├── DomainErrorKind.cs       [HOY] Validation · Unauthenticated · Forbidden ·
+│   │   │                                  NotFound · Conflict. Vocabulario de dominio,
+│   │   │                                  NO de HTTP: la traducción a código de estado
+│   │   │                                  la hace AppExceptionHandler (EC-40.1)
 │   │   └── ErrorCodes.cs                ERROR_LOGIN_FAILED, ERROR_EMAIL_VOID, ...
-│   │                                    ⚠️ los códigos salen de logica-de-negocio.md,
-│   │                                       no se inventan (EC-80.2)
+│   │                                    ⚠️ TODAVÍA NO EXISTE: hoy los códigos se pasan
+│   │                                       como literal a DomainException. Cuando se
+│   │                                       escriba, los códigos salen de
+│   │                                       logica-de-negocio.md, no se inventan (EC-80.2)
 │   ├── Users/
-│   │   ├── User.cs                  [HOY]
-│   │   └── UserRules.cs             [CU-01] RN-10.1/.2/.3: formato de correo,
-│   │                                        longitud y complejidad de contraseña.
+│   │   ├── User.cs                  [HOY] UserId, Email, Username, PasswordHash,
+│   │   │                                  IsVerified. Y nada más: NO hay created_at
+│   │   └── UserRules.cs             [CU-01] RN-10.3: formato del correo (RFC 5322).
+│   │                                [CU-02] RN-20.1: correo y contraseña no vacíos.
+│   │                                        SOLO eso: RN-10.1 y RN-10.2 son de
+│   │                                        UNICIDAD, o sea de BBDD, y Domain no la
+│   │                                        toca (EC-40.1).
+│   │                                        No existe ninguna RN de longitud ni de
+│   │                                        complejidad de contraseña: no inventarla
+│   │                                        (EC-80.2).
 │   │                                        ⚠️ EC-60.1: test OBLIGATORIO aquí
 │   ├── Sessions/                    [HOY] Session, RefreshToken, SessionRevocationReason
 │   ├── Catalog/                     [HOY] CatalogItem, CatalogTerm,
@@ -56,7 +75,9 @@ Backend/src/
 │   │                                  No conoce EF Core más allá de DbSet<T>, ni HTTP.
 │   ├── Common/
 │   │   ├── Interfaces/
-│   │   │   ├── IAppDbContext.cs     [HOY] hoy: solo DbSet<User> + SaveChangesAsync
+│   │   │   ├── IAppDbContext.cs     [HOY] hoy: Users, Sessions, RefreshTokens
+│   │   │   │                              + SaveChangesAsync. Los dos últimos los
+│   │   │   │                              añadió INF-01, para RN-20.3/.4/.5
 │   │   │   ├── IPasswordHasher.cs   [HOY]
 │   │   │   ├── ITokenService.cs     [CU-02] emitir JWT, generar y hashear el secreto
 │   │   │   │                                del token de refresco (RN-SEG-02)
@@ -67,17 +88,19 @@ Backend/src/
 │   │   │   ├── IRecipeSuggester.cs  [SIN CU]
 │   │   │   └── ICoOccurrenceQuery.cs [SIN CU] consulta compleja: no cabe en IAppDbContext
 │   │   ├── Models/
-│   │   │   ├── Result.cs                EC-50.5: el resultado de un manejador
-│   │   │   ├── Error.cs                 código + mensaje, alineado con ErrorCodes
 │   │   │   └── PagedResult.cs           paginación de CU-14 y CU-16
+│   │   │                                ⚠️ NO hay Result.cs ni Error.cs: por EC-50.5
+│   │   │                                   un manejador devuelve su salida y lanza
+│   │   │                                   DomainException cuando una RN no se cumple
 │   │   └── Behaviors/
 │   │       └── (vacío por ahora — sin MediatR no hay pipeline de comportamientos)
 │   │
 │   ├── Users/                       ← EC-40.6: UN DIRECTORIO POR CASO DE USO
 │   │   ├── RegisterUser/            [CU-01]
-│   │   │   ├── RegisterUserCommand.cs      la entrada (record)
-│   │   │   ├── RegisterUserHandler.cs      la lógica. /// cita CU-01 (EC-70.1)
-│   │   │   ├── RegisterUserValidator.cs    RN-10.1/.2/.3
+│   │   │   ├── RegisterUserCommand.cs      la entrada (record): Username, Email,
+│   │   │   │                               Password — los tres campos de CU-01 paso 2
+│   │   │   ├── RegisterUserHandler.cs      la lógica. /// cita CU-01 (EC-70.1).
+│   │   │   │                               Aquí van RN-10.1 y RN-10.2 (unicidad)
 │   │   │   └── RegisterUserResult.cs       la salida
 │   │   ├── LoginUser/               [CU-02] RN-20.1/.2/.3
 │   │   ├── RefreshSession/          RN-20.4  ⚠️ NO es un CU: no lo inicia ningún
@@ -181,45 +204,102 @@ Sobre el manejador de excepciones hay un matiz que merece la pena. `file_structu
 `ExceptionHandlingMiddleware.cs`, nombre de la forma clásica. Desde .NET 8 existe una mejor:
 implementar `IExceptionHandler`.
 
+Y **ya está escrito**: lo trajo el commit `bac2245` (INF-02). Este es el código real, recortado:
+
 ```csharp
-// Tfg.Api/Middleware/AppExceptionHandler.cs
-internal sealed class AppExceptionHandler(
-    IProblemDetailsService problemDetails,
+// Tfg.Api/Middleware/AppExceptionHandler.cs                              [HOY]
+public sealed class AppExceptionHandler(
+    IProblemDetailsService problemDetailsService,
     ILogger<AppExceptionHandler> logger) : IExceptionHandler
 {
-    /// <summary>
-    /// Traduce las excepciones de dominio a <c>ProblemDetails</c> (EC-50.1).
-    /// Devolver <c>false</c> delega en el manejador siguiente.
-    /// </summary>
     public async ValueTask<bool> TryHandleAsync(
-        HttpContext context, Exception exception, CancellationToken ct)
+        HttpContext httpContext, Exception exception, CancellationToken cancellationToken)
     {
-        if (exception is not DomainException domain)
+        var (statusCode, code) = Describe(exception);
+
+        if (exception is DomainException)
+        {
+            // Tráfico normal: un login fallido no es una incidencia del servidor, y
+            // registrarlo como error acaba haciendo que se ignore el log entero.
+            logger.LogInformation("Regla de negocio incumplida: {Code}", code);
+        }
+        else
         {
             // EC-50.2: nunca se captura y se descarta en silencio.
-            logger.LogError(exception, "Excepción no controlada");
-            return false;
+            logger.LogError(exception, "Excepción no prevista; se responde {Code}", code);
         }
 
-        context.Response.StatusCode = StatusCodes.Status422UnprocessableEntity;
-        return await problemDetails.TryWriteAsync(new ProblemDetailsContext
+        httpContext.Response.StatusCode = statusCode;
+
+        return await problemDetailsService.TryWriteAsync(new ProblemDetailsContext
         {
-            HttpContext = context,
-            ProblemDetails = { Title = domain.Code, Detail = domain.Message },
+            HttpContext = httpContext,
+            ProblemDetails =
+            {
+                Status = statusCode,
+                Extensions = { ["code"] = code },   // ← EC-50.1: el código va AQUÍ
+            },
         });
+    }
+
+    private static (int StatusCode, string Code) Describe(Exception exception)
+    {
+        if (exception is not DomainException domainException)
+        {
+            // Nada del mensaje ni de la traza de una excepción imprevista sale al cliente.
+            return (StatusCodes.Status500InternalServerError, "ERROR_INTERNAL");
+        }
+
+        var statusCode = domainException.Kind switch      // ← la tabla de traducción
+        {
+            DomainErrorKind.Validation => StatusCodes.Status400BadRequest,
+            DomainErrorKind.Unauthenticated => StatusCodes.Status401Unauthorized,
+            DomainErrorKind.Forbidden => StatusCodes.Status403Forbidden,
+            DomainErrorKind.NotFound => StatusCodes.Status404NotFound,
+            DomainErrorKind.Conflict => StatusCodes.Status409Conflict,
+            _ => StatusCodes.Status500InternalServerError,
+        };
+
+        return (statusCode, domainException.Code);
     }
 }
 ```
+
+Fíjate en dónde va el código de error: en la extensión de primer nivel `code`, **no** en `title` ni
+en `type`. Lo manda EC-50.1, y la razón es que el frontend decide el mensaje a partir del código, sin
+interpretar cadenas de texto que cambian al traducirlas.
+
+Y fíjate en `Describe`: es el único sitio de todo el backend donde `DomainErrorKind` se convierte en
+un número HTTP. Eso es lo que permite que `Tfg.Domain` no sepa que existe HTTP (EC-40.1) sin perder
+la capacidad de responder 409 en vez de 400 cuando el fallo es un choque de unicidad.
 
 Dos ventajas sobre el middleware clásico: se registra en la **fase 1**
 (`builder.Services.AddExceptionHandler<AppExceptionHandler>()`) y lo activa el
 `app.UseExceptionHandler()` que **ya está** en `Program.cs`, sin tocar la fase 2; y puedes encadenar
 varios, que se prueban en orden hasta que uno devuelve `true`.
 
-Un apunte que ata esto con la arquitectura: por **EC-50.5** los fallos esperados se *devuelven*, no
-se lanzan. Un login con contraseña incorrecta devolverá un `Result` con `ERROR_LOGIN_FAILED`, no
-lanzará nada. Así que este manejador verá mucho menos tráfico del que parece: es la red de seguridad
-para lo genuinamente inesperado, no la vía normal de reportar errores de negocio.
+Un apunte que ata esto con la arquitectura, y que conviene leer despacio porque es contraintuitivo:
+por **EC-50.5** el incumplimiento de una `RN-NN` **se lanza**, no se devuelve. Un login con
+contraseña incorrecta lanza `DomainException(Unauthenticated, "ERROR_LOGIN_FAILED")`. Así que este
+manejador **no** es la red de seguridad para lo raro: es la **vía normal** por la que sale del
+backend cualquier error de negocio.
+
+La alternativa —que un manejador devuelva un objeto `Result` con `IsSuccess` / `Error` y que cada
+llamante lo propague— se consideró y se descartó. El argumento de EC-50.5 merece citarse entero,
+porque es una asimetría de fallos, no una cuestión de estilo:
+
+> Devolverlo obligaría a que cada manejador y cada controlador lo propagasen a mano, y **olvidar esa
+> propagación produce un 200 con un cuerpo vacío, en silencio**, mientras que olvidar una excepción
+> produce un 500 registrado.
+
+Y el coste, que es lo primero que uno objeta: entre 10 y 50 µs por excepción, frente a los ~50 ms que
+RN-SEG-01 ya gasta en Argon2id en cada login. Irrelevante.
+
+Lo que **sí** se devuelve son los fallos de las *primitivas* —parseo, verificación, conversión—, con
+patrón `TryParse` o con un resultado explícito. La referencia que ya existe en el repositorio es
+`Argon2PasswordHasher.TryParse`, y el otro caso previsto es `LayoutValidationResult`: una cadena PHC
+malformada o un plano inválido son datos que el llamante tiene que **inspeccionar**, y envolverlos en
+una excepción obligaría a un `try` en el flujo normal.
 
 ---
 
@@ -235,12 +315,19 @@ CU-01 (registro de usuario).
 namespace Tfg.Application.Users.RegisterUser;
 
 /// <summary>Datos de entrada del registro de usuario (CU-01).</summary>
-/// <param name="Email">Correo electrónico, validado según RN-10.3.</param>
+/// <param name="Username">Nombre de usuario. Su unicidad es RN-10.1.</param>
+/// <param name="Email">Correo electrónico. Su formato es RN-10.3; su unicidad, RN-10.2.</param>
 /// <param name="Password">Contraseña en claro. Nunca se persiste ni se registra en logs.</param>
-public record RegisterUserCommand(string Email, string Password);
+public record RegisterUserCommand(string Username, string Email, string Password);
 ```
 
 Un `record` porque es un contenedor de datos inmutable: comparación por valor y sin comportamiento.
+
+**Los campos salen del caso de uso, no de la intuición.** CU-01, paso 2, dice literalmente que el
+cliente ve tres campos obligatorios: «Nombre de usuario (\*)», «Correo electrónico (\*)» y
+«Contraseña (\*)». Los tres van al comando. Es fácil escribir este `record` de memoria con solo
+correo y contraseña —es la forma canónica del registro en cualquier tutorial— y descubrir el
+`Username` tres clases más tarde, cuando el `INSERT` falla porque la columna es `NOT NULL`.
 
 **Por qué no se reutiliza el DTO de HTTP.** El `RegisterRequest` de `Tfg.Api/Contracts/` y el
 `RegisterUserCommand` de `Application` pueden parecer idénticos hoy, pero son cosas distintas: el
@@ -248,75 +335,190 @@ primero es el contrato con el cliente, gobernado por compatibilidad hacia atrás
 entrada de la lógica. Fundirlos hace que cualquier cambio en la lógica sea un cambio de contrato
 público.
 
-### 3.2 El manejador — la lógica
+### 3.2 Las reglas de dominio — dónde se parte CU-01 en dos
+
+Antes del manejador hay que resolver una pregunta que decide el reparto: **¿qué parte de la
+validación cabe en `Domain` y qué parte no?**
+
+El criterio es mecánico, y sale de EC-40.1: `Tfg.Domain` no referencia EF Core. Por tanto **una
+regla que necesite mirar la tabla `users` no puede vivir en `Domain`**, por mucho que hable de
+usuarios. Aplicado a la decena RN-10:
+
+| Regla | Qué exige | Código de error | ¿Necesita la BBDD? | ¿Dónde vive? |
+|---|---|---|---|---|
+| RN-10.1 | El `username` no existe ya, ignorando mayúsculas | `ERROR_USER_ALREADY_EXISTS` | **Sí** | Manejador |
+| RN-10.2 | El correo no existe ya | `ERROR_EMAIL_ALREADY_EXISTS` | **Sí** | Manejador |
+| RN-10.3 | El correo cumple RFC 5322: tiene `@`, sin espacios, dominio válido | `ERROR_EMAIL_INVALID` | No | `UserRules` |
+
+O sea: **dos de las tres reglas de la decena son de unicidad**, y la unicidad es una pregunta a la
+base de datos. A `UserRules` le queda, para CU-01, exactamente una regla.
+
+```csharp
+// Tfg.Domain/Users/UserRules.cs
+namespace Tfg.Domain.Users;
+
+/// <summary>
+/// Reglas de formato de los datos de usuario. Solo mira los valores que recibe:
+/// las reglas de unicidad (RN-10.1, RN-10.2) necesitan la base de datos y viven
+/// en el manejador del caso de uso.
+/// </summary>
+public static class UserRules
+{
+    /// <summary>
+    /// RN-10.3: el correo debe cumplir el estándar RFC 5322.
+    /// </summary>
+    /// <exception cref="DomainException">
+    /// <c>ERROR_EMAIL_INVALID</c> si el correo no cumple la regla.
+    /// </exception>
+    public static void EnsureEmailIsValid(string email)
+    {
+        if (!EsCorreoValido(email))
+        {
+            throw new DomainException(DomainErrorKind.Validation, "ERROR_EMAIL_INVALID");
+        }
+    }
+}
+```
+
+**Por qué es `void` y lanza, y no un objeto con `IsFailure` y `Error`.** Es la aplicación directa de
+EC-50.5, que ya vimos en la Parte 2: el incumplimiento de una `RN-NN` se lanza. La firma alternativa
+—`ValidationResult Validate(...)` con `IsFailure`, `Error`— obliga al manejador a comprobar el
+resultado, y **olvidar esa comprobación no rompe nada visiblemente**: el registro seguiría adelante
+con un correo inválido y devolvería 201. Con `EnsureEmailIsValid`, olvidar la llamada es un error
+distinto —no se valida— pero llamarla y no mirar el retorno es imposible.
+
+`DomainException` vive en `Tfg.Domain.Common`, así que `Domain` puede lanzarla sin dependencias
+nuevas: es exactamente para lo que se diseñó.
+
+> **Ojo, matiz sin cerrar en `docs/`:** EC-50.5 habla del incumplimiento *«detectado en un manejador
+> de `Application`»*. Que una clase de `Domain` lance directamente es coherente con el resto de la
+> regla y con dónde está puesta `DomainException`, pero **no está escrito con esas palabras**. La
+> otra lectura posible es que `UserRules` exponga `bool IsEmailValid(string)` y que sea el manejador
+> quien lance. Merece una frase en `CODING_STANDARDS.md` antes del primer `UserRules.cs`.
+
+**Y aquí, test obligatorio.** EC-60.1 exige tests en tres sitios, y el primero es «reglas `RN-NN`
+implementadas en `Domain`». `UserRules` es literalmente ese caso: `Assert.Throws<DomainException>`
+para los correos malformados y una llamada sin excepción para los válidos. Fíjate en la forma que
+tiene esta clase —estática, sin dependencias, sin BBDD— y en lo trivial que resulta probarla: no es
+casualidad, es la consecuencia de haberla dejado en `Domain`.
+
+**Lo que NO está en ninguna regla.** No existe en `docs/logica-de-negocio.md` ninguna regla de
+longitud mínima ni de complejidad de contraseña. La única exigencia sobre la contraseña en el
+registro es RN-SEG-01, que dice cómo hashearla, no cómo debe ser. Si quieres pedir ocho caracteres y
+un dígito, **primero se escribe la RN** (EC-70.3) y luego se programa; inventarla aquí es lo que
+prohíbe EC-80.2. Lo mismo con «campos no vacíos»: RN-20.1 lo exige, pero su trazabilidad lista
+**solo CU-02**. En CU-01 la presencia de los campos la cubre el flujo alternativo 4a sin código de
+error asociado, y en la práctica la resuelve `[ApiController]` con las anotaciones de datos del DTO,
+que es lo que contempla EC-50.3.
+
+### 3.3 El manejador — la lógica
 
 ```csharp
 // Tfg.Application/Users/RegisterUser/RegisterUserHandler.cs
 using Microsoft.EntityFrameworkCore;
 using Tfg.Application.Common.Interfaces;
-using Tfg.Application.Common.Models;
+using Tfg.Domain.Common;
 using Tfg.Domain.Users;
 
 namespace Tfg.Application.Users.RegisterUser;
 
 /// <summary>
-/// Manejador de CU-01 (registro de usuario). Valida según RN-10.1, RN-10.2 y
-/// RN-10.3, comprueba que el correo no esté ya dado de alta y persiste el
-/// usuario con la contraseña hasheada según RN-SEG-01.
+/// Manejador de CU-01 (registro de usuario). Valida el formato del correo según
+/// RN-10.3, comprueba la unicidad del nombre de usuario (RN-10.1) y del correo
+/// (RN-10.2), y persiste el usuario con la contraseña hasheada según RN-SEG-01.
 /// </summary>
-public class RegisterUserHandler(
-    IAppDbContext db,
-    IPasswordHasher hasher,
-    TimeProvider clock)
+public sealed class RegisterUserHandler(IAppDbContext db, IPasswordHasher hasher)
 {
-    public async Task<Result<RegisterUserResult>> HandleAsync(
+    public async Task<RegisterUserResult> HandleAsync(
         RegisterUserCommand command, CancellationToken ct)
     {
+        // RN-10.3: formato del correo. Lanza ERROR_EMAIL_INVALID si no cumple.
+        UserRules.EnsureEmailIsValid(command.Email);
+
         // EC-50.4: guardas al principio y siempre con llaves.
-        var validation = UserRules.Validate(command.Email, command.Password);
-        if (validation.IsFailure)
+        // RN-10.1: unicidad del nombre de usuario, ignorando mayúsculas y minúsculas.
+        var usernameTaken = await db.Users
+            .AnyAsync(u => u.Username.ToLower() == command.Username.ToLower(), ct);
+
+        if (usernameTaken)
         {
-            return Result.Failure<RegisterUserResult>(validation.Error);
+            throw new DomainException(DomainErrorKind.Conflict, "ERROR_USER_ALREADY_EXISTS");
         }
 
-        // RN-10.4: el correo es único.
+        // RN-10.2: unicidad del correo.
         var emailTaken = await db.Users
             .AnyAsync(u => u.Email == command.Email, ct);
 
         if (emailTaken)
         {
-            return Result.Failure<RegisterUserResult>(ErrorCodes.EmailAlreadyRegistered);
+            throw new DomainException(DomainErrorKind.Conflict, "ERROR_EMAIL_ALREADY_EXISTS");
         }
 
         var user = new User
         {
+            Username = command.Username,
             Email = command.Email,
             PasswordHash = hasher.Hash(command.Password),   // RN-SEG-01
-            CreatedAt = clock.GetUtcNow(),
+            IsVerified = false,                             // post-condición 1 de CU-01
         };
 
         db.Users.Add(user);
         await db.SaveChangesAsync(ct);
 
-        return Result.Success(new RegisterUserResult(user.UserId, user.Email));
+        return new RegisterUserResult(user.UserId, user.Username, user.Email);
     }
 }
 ```
 
 Siete cosas que fijarse, y todas son reglas del proyecto en acción:
 
-1. **El `///` cita CU-01 y las RN** — EC-70.1 y EC-30.4.
+1. **El `///` cita CU-01 y las RN, con los números correctos** — EC-70.1 y EC-30.4. Escribir
+   «RN-10.4» porque suena bien es peor que no citar nada: el número falso sobrevive al revisor.
 2. **Depende de interfaces**, nunca de `AppDbContext` ni de `Argon2PasswordHasher` — EC-40.5.
-3. **Devuelve `Result<T>`, no lanza** — EC-50.5. Un correo ya registrado no es excepcional.
-4. **`TimeProvider` en vez de `DateTimeOffset.UtcNow`.** Es el reloj inyectable de .NET 8+, y es lo
-   que hace verificables los plazos de RN-20.3 sin esperar siete días reales.
+3. **Lanza, no devuelve `Result<T>`** — EC-50.5. El tipo de retorno es `Task<RegisterUserResult>` a
+   secas, y el camino de error no aparece en la firma.
+4. **No hay `TimeProvider`.** La tabla `users` tiene cinco columnas —`user_id`, `email`, `username`,
+   `password_hash`, `is_verified`— y ninguna es una fecha. Un manejador solo pide reloj si tiene
+   plazos que calcular; el que sí lo necesita es el de CU-02 (Ejemplo B), por los topes de RN-20.3.
 5. **`CancellationToken` hasta el fondo.** Si el cliente cierra el navegador, ASP.NET Core lo
    cancela y la consulta a PostgreSQL se aborta en vez de seguir consumiendo una conexión.
 6. **`AnyAsync` y no `FirstOrDefaultAsync(...) != null`.** El primero genera un `EXISTS` y no trae
    datos; el segundo trae la fila entera para tirarla.
 7. **`Add` y `SaveChangesAsync` son dos pasos.** Ver la Parte 4.
 
-### 3.3 El controlador — traducir HTTP
+> **El error típico: confiar la unicidad al índice `UNIQUE`.**
+> `UserConfiguration.cs` ya declara `HasIndex(u => u.Email).IsUnique()`, así que uno se pregunta para
+> qué sirve el `AnyAsync`. Sirve para **producir el código de error correcto**: sin él, el correo
+> duplicado sale como `DbUpdateException` desde `SaveChangesAsync`, `AppExceptionHandler` no la
+> reconoce como `DomainException` y el cliente recibe un 500 con `ERROR_INTERNAL` en vez de un 409
+> con `ERROR_EMAIL_ALREADY_EXISTS`.
+>
+> Y al revés: el índice tampoco sobra. Entre el `AnyAsync` y el `SaveChangesAsync` caben dos
+> registros simultáneos con el mismo correo; los dos ven la tabla limpia y los dos siguen adelante.
+> El índice es la red de seguridad de esa carrera. La comprobación explícita da el mensaje bueno en
+> el 99,9 % de los casos; el índice impide el dato corrupto en el 0,1 % restante.
+
+> **Hueco de especificación: `RN-10.1` pide unicidad «ignorando mayúsculas y minúsculas», pero el
+> índice no lo hace.** `UserConfiguration.cs:41` declara `HasIndex(u => u.Username).IsUnique()` sin
+> más, y PostgreSQL compara texto de forma sensible a mayúsculas: `Alan` y `alan` conviven en la
+> tabla sin violar el índice. El `ToLower()` del manejador cumple la regla en el camino normal, pero
+> deja la red de seguridad agujereada. Las salidas son un índice funcional sobre `lower(username)`,
+> el tipo `citext`, o relajar la regla — y hay que **decidirlo en `arquitectura-de-datos.md`**, no
+> aquí.
+
+> **Hueco de especificación: la post-condición 3 de CU-01.** Dice que, tras registrarse, *«el usuario
+> pasa a tener una sesión iniciada mediante un token JWT»*. Eso significa que el registro emite
+> sesión, y entonces `RegisterUserResult` no puede ser `(UserId, Username, Email)`: tendría que
+> llevar los tokens, como el `LoginResult` del Ejemplo B, y el manejador necesitaría `ITokenService`
+> y `TimeProvider`. La alternativa es que el frontend encadene un login inmediatamente después.
+>
+> La tarjeta `CU-01` de [`10-backlog.md`](./10-backlog.md) ya se decanta —*«iniciar sesión es CU-02,
+> no parte de esta tarjeta»*— y es la opción que sigue el manejador de arriba. Pero eso es una
+> decisión tomada en unos apuntes, y `docs/` manda: mientras la post-condición 3 siga escrita como
+> está en `especificacion-funcional.md`, la especificación y el código dicen cosas distintas. Hay que
+> arreglar uno de los dos, y por EC-70.3 se arregla primero el documento.
+
+### 3.4 El controlador — traducir HTTP
 
 ```csharp
 // Tfg.Api/Controllers/AuthController.cs
@@ -335,15 +537,20 @@ public class AuthController(
     public async Task<IActionResult> Register(RegisterRequest request, CancellationToken ct)
     {
         var result = await registerUser.HandleAsync(
-            new RegisterUserCommand(request.Email, request.Password), ct);
+            new RegisterUserCommand(request.Username, request.Email, request.Password), ct);
 
         // EC-40.2: el controlador NO decide nada de negocio. Solo traduce.
-        return result.IsSuccess
-            ? CreatedAtAction(nameof(GetProfile), new { id = result.Value.UserId }, result.Value)
-            : Problem(title: result.Error.Code, detail: result.Error.Message, statusCode: 400);
+        return CreatedAtAction(nameof(GetProfile), new { id = result.UserId }, result);
     }
 }
 ```
+
+**Mira lo que NO hay aquí: la rama de error.** No hay `if`, no hay ternario, no hay `Problem(...)`.
+Si `HandleAsync` lanza `DomainException`, este método ni se entera: la excepción sube por la pila
+hasta el `UseExceptionHandler()` de `Program.cs`, que se la pasa a `AppExceptionHandler`, que la
+convierte en un `ProblemDetails` con su `code` y su código de estado. Eso es lo que compra EC-50.5, y
+es la diferencia práctica más visible frente al patrón `Result`: con `Result`, esta rama habría que
+escribirla —y mantenerla coherente— en **cada uno de los 17 controladores**.
 
 **EC-40.2 en una frase: el controlador no contiene lógica.** Su trabajo es traducir HTTP a comando,
 llamar al manejador, y traducir el resultado a HTTP. Si te ves escribiendo un `if` sobre datos de
@@ -364,14 +571,24 @@ Recordatorio de qué es hoy:
 ```csharp
 public interface IAppDbContext
 {
+    /// <summary>Tabla <c>users</c>.</summary>
     DbSet<User> Users { get; }
+
+    /// <summary>Tabla <c>sessions</c>: familias de sesión (RN-20.3, RN-20.5).</summary>
+    DbSet<Session> Sessions { get; }
+
+    /// <summary>Tabla <c>refresh_tokens</c>: cadena de rotación de cada familia (RN-20.4).</summary>
+    DbSet<RefreshToken> RefreshTokens { get; }
+
+    /// <summary>Confirma los cambios pendientes en la unidad de trabajo.</summary>
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }
 ```
 
 Y **cómo crece**: cada vez que un caso de uso nuevo necesita una tabla, se añade su `DbSet` aquí. No
 se añaden los dieciocho de golpe «por si acaso» — eso es EC-10.2 (ninguna abstracción sin usos
-reales). Para CU-02 harán falta `Sessions` y `RefreshTokens`; para CU-07, `Layouts`; y así.
+reales). `Sessions` y `RefreshTokens` los añadió INF-01 precisamente así, empujados por CU-02; para
+CU-07 hará falta `Layouts`, y así sucesivamente.
 
 ### El modelo mental: unidad de trabajo
 
@@ -405,7 +622,7 @@ lo envuelve en una transacción implícita. O se guarda todo, o no se guarda nad
 /// <summary>Manejador de CU-15 (acceso y visualización de un plano).</summary>
 public class GetLayoutHandler(IAppDbContext db)
 {
-    public async Task<Result<LayoutResponse>> HandleAsync(
+    public async Task<LayoutResponse> HandleAsync(
         GetLayoutQuery query, CancellationToken ct)
     {
         var layout = await db.Layouts
@@ -418,9 +635,11 @@ public class GetLayoutHandler(IAppDbContext db)
                 l.CreatedAt))
             .FirstOrDefaultAsync(ct);                         // ← ③
 
-        return layout is null
-            ? Result.Failure<LayoutResponse>(ErrorCodes.LayoutNotFound)
-            : Result.Success(layout);
+        return layout
+            // ⚠️ ERROR_LAYOUT_NOT_FOUND NO está en logica-de-negocio.md. Ni RN-30
+            //    ni RN-40 definen códigos de error. Hay que escribirlos antes de
+            //    programar CU-15 (EC-80.2).
+            ?? throw new DomainException(DomainErrorKind.NotFound, "ERROR_LAYOUT_NOT_FOUND");
     }
 }
 ```
@@ -470,9 +689,12 @@ public class LoginUserHandler(
     ITokenService tokens,
     TimeProvider clock)
 {
-    public async Task<Result<LoginResult>> HandleAsync(
+    public async Task<LoginResult> HandleAsync(
         LoginCommand command, CancellationToken ct)
     {
+        // RN-20.1: correo y contraseña no vacíos, y el correo con formato de RN-10.3.
+        UserRules.EnsureCredentialsArePresent(command.Email, command.Password);
+
         var user = await db.Users
             .AsNoTracking()
             .FirstOrDefaultAsync(u => u.Email == command.Email, ct);
@@ -481,7 +703,7 @@ public class LoginUserHandler(
         // Distinguirlos revelaría qué correos están registrados.
         if (user is null || !hasher.Verify(command.Password, user.PasswordHash))
         {
-            return Result.Failure<LoginResult>(ErrorCodes.LoginFailed);
+            throw new DomainException(DomainErrorKind.Unauthenticated, "ERROR_LOGIN_FAILED");
         }
 
         var now = clock.GetUtcNow();
@@ -511,9 +733,9 @@ public class LoginUserHandler(
         //    o no se crea ninguna. Nunca un token huérfano.
         await db.SaveChangesAsync(ct);                             // ← ②
 
-        return Result.Success(new LoginResult(
+        return new LoginResult(
             AccessToken: tokens.CreateAccessToken(user, session),
-            RefreshToken: secret));                                // ← ③
+            RefreshToken: secret);                                 // ← ③
     }
 }
 ```
@@ -550,7 +772,7 @@ secreto en claro existe únicamente en esta respuesta HTTP y en el cliente.
 /// <summary>Manejador de CU-17 (upvote y retirada de upvote). RN-40.2.</summary>
 public class ToggleUpvoteHandler(IAppDbContext db, ICurrentUser currentUser, TimeProvider clock)
 {
-    public async Task<Result<UpvoteResult>> HandleAsync(
+    public async Task<UpvoteResult> HandleAsync(
         ToggleUpvoteCommand command, CancellationToken ct)
     {
         // RN-40.2: el voto es por PAR plano-POI, no por plano. Un mismo plano
@@ -561,7 +783,8 @@ public class ToggleUpvoteHandler(IAppDbContext db, ICurrentUser currentUser, Tim
 
         if (!link)
         {
-            return Result.Failure<UpvoteResult>(ErrorCodes.LinkNotFound);
+            // ⚠️ Código pendiente de escribir en RN-40 (EC-80.2), igual que en el Ejemplo A.
+            throw new DomainException(DomainErrorKind.NotFound, "ERROR_LINK_NOT_FOUND");
         }
 
         // ⚠️ SIN AsNoTracking: vamos a modificar, necesitamos el seguimiento.
@@ -580,7 +803,7 @@ public class ToggleUpvoteHandler(IAppDbContext db, ICurrentUser currentUser, Tim
         }
 
         await db.SaveChangesAsync(ct);
-        return Result.Success(new UpvoteResult(IsUpvoted: existing is null));
+        return new UpvoteResult(IsUpvoted: existing is null);
     }
 }
 ```
@@ -622,7 +845,7 @@ La solución es una sentencia única, condicionada, que PostgreSQL ejecuta atóm
 /// </summary>
 public class RefreshSessionHandler(IAppDbContext db, ITokenService tokens, TimeProvider clock)
 {
-    public async Task<Result<LoginResult>> HandleAsync(
+    public async Task<LoginResult> HandleAsync(
         RefreshCommand command, CancellationToken ct)
     {
         var now = clock.GetUtcNow();
@@ -636,7 +859,7 @@ public class RefreshSessionHandler(IAppDbContext db, ITokenService tokens, TimeP
         // RN-20.4, condición 1: no existe → MISMO error que todos los demás.
         if (token is null)
         {
-            return Result.Failure<LoginResult>(ErrorCodes.RefreshFailed);
+            throw new DomainException(DomainErrorKind.Unauthenticated, "ERROR_REFRESH_FAILED");
         }
 
         // RN-20.4: existe pero ya se canjeó → REUSO. Se revoca la familia entera
@@ -650,7 +873,7 @@ public class RefreshSessionHandler(IAppDbContext db, ITokenService tokens, TimeP
                     .SetProperty(x => x.RevokedReason, SessionRevocationReason.ReuseDetected),
                     ct);
 
-            return Result.Failure<LoginResult>(ErrorCodes.RefreshFailed);
+            throw new DomainException(DomainErrorKind.Unauthenticated, "ERROR_REFRESH_FAILED");
         }
 
         // RN-20.4, condiciones 3 y 4.
@@ -658,7 +881,7 @@ public class RefreshSessionHandler(IAppDbContext db, ITokenService tokens, TimeP
             || token.Session.RevokedAt is not null
             || token.Session.AbsoluteExpiresAt <= now)
         {
-            return Result.Failure<LoginResult>(ErrorCodes.RefreshFailed);
+            throw new DomainException(DomainErrorKind.Unauthenticated, "ERROR_REFRESH_FAILED");
         }
 
         // ⚡ EL CANJE ATÓMICO. UPDATE ... WHERE used_at IS NULL, un solo viaje.
@@ -669,7 +892,7 @@ public class RefreshSessionHandler(IAppDbContext db, ITokenService tokens, TimeP
 
         if (claimed == 0)                     // ← perdimos la carrera
         {
-            return Result.Failure<LoginResult>(ErrorCodes.RefreshFailed);
+            throw new DomainException(DomainErrorKind.Unauthenticated, "ERROR_REFRESH_FAILED");
         }
 
         // ... emitir el sucesor con expires_at = mín(ahora + 7 d, tope de la familia)
@@ -822,8 +1045,8 @@ No se usa en todas partes porque salta el *change tracker*, se ejecuta fuera de 
 condicionada y las actualizaciones masivas, no el patrón por defecto.
 </details>
 
-**3. `AppDbContext` expone dieciocho `DbSet` y `IAppDbContext` uno. Al implementar CU-07 (creación de
-un plano), ¿añades a la interfaz solo `Layouts`, o los cinco de planos de una vez?**
+**3. `AppDbContext` expone dieciocho `DbSet` e `IAppDbContext` tres. Al implementar CU-07 (creación
+de un plano), ¿añades a la interfaz solo `Layouts`, o los cinco de planos de una vez?**
 
 <details><summary>Respuesta</summary>
 
@@ -867,7 +1090,8 @@ El matiz honesto: si al medirlo el SQL generado resulta ser un N+1 o un plan mal
 esa decisión se toma con el plan de ejecución delante, no por adelantado.
 </details>
 
-**5. ¿Por qué `RegisterUserHandler` recibe `TimeProvider` en vez de llamar a `DateTimeOffset.UtcNow`?**
+**5. ¿Por qué `LoginUserHandler` recibe `TimeProvider` en vez de llamar a `DateTimeOffset.UtcNow`, y
+por qué `RegisterUserHandler` no lo recibe?**
 
 <details><summary>Respuesta</summary>
 
@@ -876,10 +1100,57 @@ inyectado, un test puede usar un `FakeTimeProvider`, adelantar el reloj y verifi
 RN-20.3 —los 15 minutos del token de acceso, los 7 días del de refresco, los 30 del tope absoluto—
 sin esperar el tiempo real.
 
+Y no lo recibe el del registro porque **no tiene ninguna fecha que escribir**: la tabla `users` son
+cinco columnas y ninguna es un `timestamp`. Inyectar el reloj «por coherencia con los demás
+manejadores» sería una dependencia que no se usa. La lista de dependencias de un manejador se lee
+como el inventario de lo que ese caso de uso toca de verdad; en cuanto lleva cosas de adorno, deja
+de informar.
+
 Es la misma lógica que EC-40.5 aplicada al reloj: el tiempo es una dependencia externa, y las
 dependencias externas entran como interfaz. `TimeProvider` es la interfaz que .NET 8 estandarizó para
 esto, así que no hay que inventar un `IClock` propio.
 
 Y no es teórico: EC-60.1 obliga a probar las reglas `RN-NN` implementadas en `Domain`, y RN-20.3 y
 RN-20.4 son reglas con fechas. Sin reloj inyectable no hay forma razonable de escribir esos tests.
+</details>
+
+**6. `UserRules` está en `Domain` y CU-01 invoca la decena RN-10 entera. ¿Por qué `UserRules` no
+implementa RN-10.1 ni RN-10.2, si son reglas de usuario y CU-01 las necesita?**
+
+<details><summary>Respuesta</summary>
+
+Porque las dos son reglas de **unicidad**, y responder «¿existe ya este correo?» exige consultar la
+tabla `users`. `Tfg.Domain` no referencia EF Core (EC-40.1), así que no puede hacerlo aunque
+quisiera.
+
+El criterio no es «¿de qué habla la regla?» sino «¿qué necesita para decidir?». RN-10.3 decide
+mirando una cadena, y por eso cabe en `Domain`, es estática, no tiene dependencias y se prueba con
+tres líneas de xUnit. RN-10.1 y RN-10.2 necesitan el estado del sistema, así que viven en el
+manejador de `Application`, que sí tiene `IAppDbContext`.
+
+Fíjate en la consecuencia práctica: EC-60.1 obliga a probar «las reglas `RN-NN` implementadas en
+`Domain`». Ese reparto es exactamente el que decide qué acaba teniendo test obligatorio.
+</details>
+
+**7. Un manejador de `Application` detecta que el correo ya está registrado. Lanza
+`DomainException`. ¿Qué habría pasado si el proyecto hubiese elegido devolver un `Result<T>` y el
+autor del controlador se olvidara de mirar `result.IsSuccess`?**
+
+<details><summary>Respuesta</summary>
+
+El controlador devolvería **200 con un cuerpo vacío o basura**, y nadie se enteraría. El usuario
+vería la pantalla de «bienvenido» y no habría ninguna fila en `users`. Ni un log, ni una alerta, ni
+una traza: un fallo silencioso de los que se descubren semanas después.
+
+Con la excepción, olvidarse no es una opción: si nadie la captura, sube hasta `AppExceptionHandler`,
+que la traduce a `ProblemDetails` con su código, y si fuese una excepción imprevista saldría un 500
+**registrado en el log**. Ese es el argumento entero de EC-50.5: no es que las excepciones sean más
+elegantes, es que **el modo de fallar al olvidarse es mucho peor con `Result`**.
+
+El coste que uno esperaría —lanzar excepciones es caro— resulta irrelevante aquí: 10-50 µs frente a
+los ~50 ms que Argon2id gasta en cada registro por RN-SEG-01.
+
+Y el reverso, que es la otra mitad de EC-50.5: una primitiva que falla de forma normal —parsear una
+cadena PHC, validar un plano— **sí** devuelve su fallo (`TryParse`, `LayoutValidationResult`),
+porque ahí el llamante tiene que inspeccionar el dato, no propagarlo.
 </details>
